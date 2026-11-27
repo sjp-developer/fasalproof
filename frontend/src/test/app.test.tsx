@@ -1,0 +1,315 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../App';
+import {
+  advanceConversation,
+  createInitialConversationState,
+  parseUtteranceLocally,
+} from '../services/voiceStateMachine';
+import { evaluateCompletenessLocally } from '../services/localValidation';
+import { cacheReportLocally, getLocalReport } from '../services/offlineDb';
+import { CropLossReport } from '../types';
+
+function makeDemoReport(overrides: Partial<CropLossReport> = {}): CropLossReport {
+  return {
+    id: 'FP-DEMO-TVR01',
+    user_id: 'demo-user-1',
+    farmer_name: 'Demo Farmer',
+    mobile: '9876543210',
+    crop: 'paddy',
+    damage_type: 'heavy_rain',
+    acres: 2,
+    incident_date: '2026-11-26',
+    incident_time: 'Night (approx. 10:00 PM)',
+    village: 'Thiruvaiyaru',
+    district: 'Thanjavur',
+    survey_number: '142/3A',
+    policy_number: 'PMFBY-TN-2026-88412',
+    latitude: 10.8819,
+    longitude: 79.1046,
+    status: 'READY_FOR_REPORTING',
+    completeness_score: 9,
+    completeness_total: 9,
+    is_demo: true,
+    evidence: [
+      {
+        id: 'ev-1',
+        report_id: 'FP-DEMO-TVR01',
+        category: 'wide',
+        file_path: 'demo_wide.jpg',
+        file_url: '/api/evidence/file/demo_wide.jpg',
+        mime_type: 'image/jpeg',
+        file_size: 1024,
+        captured_at: '2026-11-26T18:00:00Z',
+      },
+      {
+        id: 'ev-2',
+        report_id: 'FP-DEMO-TVR01',
+        category: 'closeup',
+        file_path: 'demo_closeup.jpg',
+        file_url: '/api/evidence/file/demo_closeup.jpg',
+        mime_type: 'image/jpeg',
+        file_size: 1024,
+        captured_at: '2026-11-26T18:05:00Z',
+      },
+      {
+        id: 'ev-3',
+        report_id: 'FP-DEMO-TVR01',
+        category: 'boundary',
+        file_path: 'demo_boundary.jpg',
+        file_url: '/api/evidence/file/demo_boundary.jpg',
+        mime_type: 'image/jpeg',
+        file_size: 1024,
+        captured_at: '2026-11-26T18:10:00Z',
+      },
+    ],
+    timeline_events: [
+      {
+        id: 'tl-1',
+        report_id: 'FP-DEMO-TVR01',
+        event_type: 'REPORT_INITIATED',
+        title: 'Report Initiated',
+        description: 'Demonstration report created.',
+        status: 'completed',
+        timestamp: '2026-11-26T17:30:00Z',
+      },
+      {
+        id: 'tl-2',
+        report_id: 'FP-DEMO-TVR01',
+        event_type: 'REPORT_GENERATED',
+        title: 'Structured Report Generated',
+        description: 'Report finalized and ready.',
+        status: 'completed',
+        timestamp: '2026-11-26T18:30:00Z',
+      },
+    ],
+    ...overrides,
+  };
+}
+
+describe('FasalProof Core Modules & UI Flows', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('extracts Tamil + Tanglish utterance and advances state machine', () => {
+    const parsed = parseUtteranceLocally('நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.');
+    expect(parsed.crop).toBe('paddy');
+    expect(parsed.acres).toBe(2);
+    expect(parsed.damage_type).toBe('heavy_rain');
+    expect(parsed.incident_date).toBeDefined();
+
+    const baseReport = makeDemoReport({
+      crop: null,
+      damage_type: null,
+      acres: null,
+      incident_date: null,
+      incident_time: null,
+      village: null,
+      district: null,
+      survey_number: null,
+      policy_number: null,
+    });
+
+    const init = createInitialConversationState('ta');
+    expect(init.lastPrompt).toBe('வணக்கம். என்ன நடந்தது?');
+
+    const step1 = advanceConversation(
+      init,
+      baseReport,
+      'நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.',
+      'ta'
+    );
+    expect(step1.nextState.phase).toBe('confirming');
+    expect(step1.replyText).toContain('நெல்');
+    expect(step1.replyText).toContain('2 ஏக்கர்');
+    expect(step1.replyText).toContain('சரியா?');
+
+    const updatedReport = { ...baseReport, ...step1.updatedFields };
+    const step2 = advanceConversation(step1.nextState, updatedReport, 'ஆமா', 'ta');
+    expect(step2.nextState.phase).toBe('asking');
+    expect(step2.nextState.currentField).toBe('village');
+    expect(step2.replyText).toBe('எந்த ஊர்?');
+  });
+
+  it('evaluates 9-point completeness accurately and flags missing items', () => {
+    const incomplete = makeDemoReport({
+      survey_number: null,
+      policy_number: null,
+      evidence: [],
+      evidence_categories: [],
+    });
+    const res = evaluateCompletenessLocally(incomplete);
+    expect(res.score).toBe(6);
+    expect(res.total).toBe(9);
+    expect(res.ready_for_reporting).toBe(false);
+    expect(res.missing_items.map((m) => m.key)).toContain('evidence_photos');
+  });
+
+  it('persists offline drafts in IndexedDB', async () => {
+    const draft = makeDemoReport({ id: 'LOCAL-TEST1', status: 'DRAFT' });
+    await cacheReportLocally(draft, 'saved_offline');
+    const loaded = await getLocalReport('LOCAL-TEST1');
+    expect(loaded?.id).toBe('LOCAL-TEST1');
+    expect(loaded?.sync_status).toBe('saved_offline');
+  });
+
+  it('renders landing, logs in as Demo Farmer, switches language, navigates voice, review, and timeline', async () => {
+    const demoUser = {
+      id: 'demo-user-1',
+      name: 'Demo Farmer',
+      mobile: '9876543210',
+      role: 'farmer',
+      language: 'en',
+      is_demo: true,
+    };
+    let reportState = makeDemoReport();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method || 'GET';
+
+        if (url.endsWith('/auth/demo-login')) {
+          return new Response(
+            JSON.stringify({ token: 'tok-demo', user: demoUser, auth_mode: 'demonstration', notice: 'ok' }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/users/me') && method === 'PUT') {
+          const body = JSON.parse(String(init?.body || '{}'));
+          Object.assign(demoUser, body);
+          return new Response(JSON.stringify({ user: demoUser }), { status: 200 });
+        }
+        if (url.endsWith('/users/me')) {
+          return new Response(JSON.stringify({ user: demoUser }), { status: 200 });
+        }
+        if (url.endsWith('/dashboard/stats')) {
+          return new Response(
+            JSON.stringify({
+              is_demo: true,
+              stats: {
+                total_reports: 1,
+                draft_reports: 0,
+                ready_reports: 1,
+                submission_attempted_reports: 0,
+                acknowledged_reports: 0,
+                average_completeness_pct: 100,
+              },
+              recent_reports: [reportState],
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/reports') && method === 'GET') {
+          return new Response(JSON.stringify({ reports: [reportState] }), { status: 200 });
+        }
+        if (url.endsWith('/reports') && method === 'POST') {
+          reportState = makeDemoReport({
+            id: 'FP-2026-NEW01',
+            status: 'DRAFT',
+            crop: null,
+            acres: null,
+            village: null,
+            evidence: [],
+          });
+          return new Response(
+            JSON.stringify({ report: reportState, completeness: evaluateCompletenessLocally(reportState) }),
+            { status: 201 }
+          );
+        }
+        if (url.includes('/voice/parse')) {
+          const body = JSON.parse(String(init?.body || '{}'));
+          const ext = parseUtteranceLocally(body.text || '');
+          return new Response(JSON.stringify({ intent: 'inform', extracted: ext, raw_text: body.text }), {
+            status: 200,
+          });
+        }
+        if (url.includes('/reports/') && url.endsWith('/validate')) {
+          return new Response(
+            JSON.stringify({
+              completeness: evaluateCompletenessLocally(reportState),
+              report: reportState,
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('/reports/') && url.endsWith('/timeline')) {
+          return new Response(
+            JSON.stringify({ report_id: reportState.id, events: reportState.timeline_events }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('/reports/') && method === 'PUT') {
+          const patch = JSON.parse(String(init?.body || '{}'));
+          reportState = { ...reportState, ...patch };
+          return new Response(
+            JSON.stringify({ report: reportState, completeness: evaluateCompletenessLocally(reportState) }),
+            { status: 200 }
+          );
+        }
+        if (url.includes('/reports/') && method === 'GET') {
+          return new Response(
+            JSON.stringify({ report: reportState, completeness: evaluateCompletenessLocally(reportState) }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+      })
+    );
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    // 1. Landing Page
+    expect(screen.getByText('Every Crop Loss Deserves Proof.')).toBeInTheDocument();
+
+    // 2. Navigate to Demo Farmer Dashboard via Demo button (rendered in Tamil by default)
+    await user.click(screen.getByRole('button', { name: /Launch Judge Demo|மாதிரி அனுபவம்/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('FP-DEMO-TVR01')).toBeInTheDocument();
+
+    // 3. Language switching (default 'en' from mock demoUser -> switch to Tamil 'ta')
+    await user.click(screen.getByRole('button', { name: /Switch language/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/புதிய பயிர் இழப்பு அறிக்கை/i)).toBeInTheDocument();
+    });
+
+    // 4. Open Demo Report Timeline (currently in Tamil after switch)
+    await user.click(screen.getByText('FP-DEMO-TVR01'));
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Proof Timeline|காலவரிசை/i })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('link', { name: /Proof Timeline|காலவரிசை/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Report Initiated')).toBeInTheDocument();
+      expect(screen.getByText('Structured Report Generated')).toBeInTheDocument();
+    });
+
+    // 5. Navigate to New Report -> Voice Assistant & test manual voice fallback
+    await user.click(screen.getByRole('link', { name: /புதிய அறிக்கை|New Report/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/தமிழ் குரல் உதவியாளருடன் தொடங்குக/i)).toBeInTheDocument();
+    });
+    await user.click(screen.getByText(/தமிழ் குரல் உதவியாளருடன் தொடங்குக/i));
+
+    await waitFor(() => {
+      expect(screen.getByText('வணக்கம். என்ன நடந்தது?')).toBeInTheDocument();
+    });
+
+    const input = screen.getByPlaceholderText(/தமிழ், Tanglish/i);
+    await user.type(input, 'நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.');
+    await user.click(screen.getByRole('button', { name: /Send message/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/நெல், 2 ஏக்கர்/)).toBeInTheDocument();
+    });
+
+    vi.unstubAllGlobals();
+  });
+});

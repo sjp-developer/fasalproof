@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Manrope', 'Inter', 'Noto Sans Tamil', system-ui, sans-serif;
+    color: #202820;
+    background-color: #F7F8F3;
+  }
+
+  body.a11y-large {
+    font-size: 18px;
+  }
+
+  body.a11y-contrast {
+    background-color: #FFFFFF;
+    color: #0D140E;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.mic-pulse-ring {
+  animation: pulse-ring 1.6s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
