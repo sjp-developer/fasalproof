@@ -9,6 +9,7 @@ import {
 } from '../services/voiceStateMachine';
 import { evaluateCompletenessLocally } from '../services/localValidation';
 import { cacheReportLocally, getLocalReport } from '../services/offlineDb';
+import { startListening } from '../services/speech';
 import { CropLossReport } from '../types';
 
 function makeDemoReport(overrides: Partial<CropLossReport> = {}): CropLossReport {
@@ -154,6 +155,68 @@ describe('FasalProof Core Modules & UI Flows', () => {
     const loaded = await getLocalReport('LOCAL-TEST1');
     expect(loaded?.id).toBe('LOCAL-TEST1');
     expect(loaded?.sync_status).toBe('saved_offline');
+  });
+
+  it('flushes interim speech results on stop and falls back from ta-IN to en-IN when unsupported', () => {
+    const instances: Array<{
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      start: () => void;
+      stop: () => void;
+      abort: () => void;
+      onresult: ((ev: unknown) => void) | null;
+      onerror: ((ev: { error: string }) => void) | null;
+      onend: (() => void) | null;
+    }> = [];
+
+    class MockSpeechRecognition {
+      lang = 'ta-IN';
+      continuous = false;
+      interimResults = false;
+      maxAlternatives = 1;
+      onresult: ((ev: unknown) => void) | null = null;
+      onerror: ((ev: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() {
+        instances.push(this);
+      }
+      start() {}
+      abort() {}
+      stop() {
+        this.onend?.();
+      }
+    }
+
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = MockSpeechRecognition;
+
+    const finals: string[] = [];
+    const interims: string[] = [];
+    const stopFn = startListening({
+      lang: 'ta',
+      onInterim: (t) => interims.push(t),
+      onFinal: (t) => finals.push(t),
+      onError: () => {},
+      onEnd: () => {},
+    });
+
+    expect(instances[0].lang).toBe('ta-IN');
+    expect(instances[0].continuous).toBe(true);
+    // Simulate ta-IN unsupported -> should fallback to en-IN
+    instances[0].onerror?.({ error: 'language-not-supported' });
+    expect(instances.length).toBe(2);
+    expect(instances[1].lang).toBe('en-IN');
+
+    // Simulate interim speech without isFinal before user clicks stop
+    instances[1].onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: false, 0: { transcript: 'two acres paddy rain', confidence: 0.9 } }],
+    });
+    expect(interims[0]).toBe('two acres paddy rain');
+    stopFn();
+    expect(finals[0]).toBe('two acres paddy rain');
+
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
   });
 
   it('renders landing, logs in as Demo Farmer, switches language, navigates voice, review, and timeline', async () => {

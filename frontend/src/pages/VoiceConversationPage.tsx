@@ -16,8 +16,10 @@ import { labelForCrop, labelForDamage, t } from '../i18n/translations';
 import { api } from '../services/api';
 import {
   detectSpeechCapabilities,
+  RecognitionLanguage,
   speakText,
   startListening,
+  startMicLevelMonitor,
   stopSpeaking,
 } from '../services/speech';
 import {
@@ -53,21 +55,46 @@ export const VoiceConversationPage: React.FC = () => {
     activeReport?.conversation_state || createInitialConversationState(lang)
   );
   const [voiceMode, setVoiceMode] = useState<'idle' | 'listening' | 'processing' | 'speaking'>('idle');
+  const [recLang, setRecLang] = useState<RecognitionLanguage>(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  const [micLevel, setMicLevel] = useState(0);
   const [interimText, setInterimText] = useState('');
   const [manualText, setManualText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [speechCaps] = useState(() => detectSpeechCapabilities());
+
   const stopListeningRef = useRef<(() => void) | null>(null);
+  const stopMonitorRef = useRef<(() => void) | null>(null);
+  const convStateRef = useRef(convState);
+  const activeReportRef = useRef(activeReport);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Ensure an active report exists
+  useEffect(() => {
+    convStateRef.current = convState;
+  }, [convState]);
+
+  useEffect(() => {
+    activeReportRef.current = activeReport;
+  }, [activeReport]);
+
+  useEffect(() => {
+    setRecLang(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  }, [lang]);
+
+  // Ensure an active report exists and restore saved conversation state on report switch
   useEffect(() => {
     if (!activeReport) {
       createNewReport();
-    } else if (activeReport.conversation_state) {
+    } else if (activeReport.conversation_state && convStateRef.current.turns.length <= 1) {
       setConvState(activeReport.conversation_state);
     }
-  }, [activeReport, createNewReport]);
+  }, [activeReport?.id, createNewReport]);
+
+  useEffect(() => {
+    return () => {
+      stopListeningRef.current?.();
+      stopMonitorRef.current?.();
+    };
+  }, []);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -81,7 +108,7 @@ export const VoiceConversationPage: React.FC = () => {
       lang,
       a11y.speechRate,
       () => setVoiceMode('speaking'),
-      () => setVoiceMode('idle')
+      () => setVoiceMode((curr) => (curr === 'speaking' ? 'idle' : curr))
     );
   };
 
@@ -93,7 +120,7 @@ export const VoiceConversationPage: React.FC = () => {
     setVoiceMode('processing');
     setInterimText('');
 
-    const targetReport = activeReport || (await createNewReport());
+    const targetReport = activeReportRef.current || (await createNewReport());
 
     let serverExtracted: Record<string, unknown> | undefined;
     if (!isOffline) {
@@ -106,22 +133,24 @@ export const VoiceConversationPage: React.FC = () => {
     }
 
     const { nextState, updatedFields, replyText } = advanceConversation(
-      convState,
+      convStateRef.current,
       targetReport,
       trimmed,
       lang,
       serverExtracted
     );
 
+    convStateRef.current = nextState;
     setConvState(nextState);
 
     try {
-      await saveReportDraft(targetReport.id, {
+      const saved = await saveReportDraft(targetReport.id, {
         ...updatedFields,
         conversation_state: nextState,
         timeline_event_type:
           Object.keys(updatedFields).length > 0 ? 'VOICE_DETAILS_CAPTURED' : undefined,
       });
+      activeReportRef.current = saved;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save draft');
     }
@@ -130,49 +159,111 @@ export const VoiceConversationPage: React.FC = () => {
     speakAssistantReply(replyText);
   };
 
-  const handleToggleMic = () => {
+  const formatRecognitionError = (reason: string): string => {
+    if (reason === 'not-allowed' || reason === 'service-not-allowed') {
+      return t(
+        lang,
+        'மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. உலாவி முகவரிப் பட்டியில் உள்ள பூட்டு/மைக் ஐகானில் அனுமதி வழங்கவும்.',
+        'Microphone permission was denied. Allow microphone access in your browser address bar and try again.'
+      );
+    }
+    if (reason === 'audio-capture') {
+      return t(
+        lang,
+        'மைக்ரோஃபோன் சாதனம் கண்டறியப்படவில்லை. உங்கள் கணினி/தொலைபேசி மைக் இணைப்பைச் சரிபார்க்கவும்.',
+        'No active microphone was detected. Check your system audio input device or use text input below.'
+      );
+    }
+    if (reason === 'no-speech') {
+      return t(
+        lang,
+        'குரல் எதுவும் கேட்கவில்லை. மைக் அருகில் தெளிவாகப் பேசவும், அல்லது "இப்போது அனுப்பு" / தட்டச்சு செய்யவும்.',
+        'No speech was detected. Please speak closer to your microphone, switch ta-IN/en-IN, or type below.'
+      );
+    }
+    if (reason === 'network') {
+      return t(
+        lang,
+        'உலாவியின் ஆன்லைன் குரல் சேவையை இணைக்க முடியவில்லை (Edge/Brave/ஆஃப்லைன்). கீழே தட்டச்சு செய்யவும் அல்லது Chrome-இல் முயற்சிக்கவும்.',
+        'Browser speech service network error (common in Brave/offline/restricted networks). Use Chrome with internet or type/tap below.'
+      );
+    }
+    return t(
+      lang,
+      `குரல் பதிவில் சிக்கல் (${reason}). தட்டச்சு அல்லது மீண்டும் முயற்சிக்கவும்.`,
+      `Microphone recognition issue (${reason}). You can type your response below.`
+    );
+  };
+
+  const stopAllAudio = () => {
+    stopListeningRef.current?.();
+    stopListeningRef.current = null;
+    stopMonitorRef.current?.();
+    stopMonitorRef.current = null;
+    setMicLevel(0);
+  };
+
+  const handleToggleMic = async () => {
     if (voiceMode === 'listening') {
-      stopListeningRef.current?.();
-      stopListeningRef.current = null;
+      stopAllAudio();
       setVoiceMode('idle');
       return;
     }
 
     stopSpeaking();
     setErrorMsg(null);
+    setInterimText('');
 
-    if (!speechCaps.recognitionSupported) {
+    if (!speechCaps.isSecureContext) {
       setErrorMsg(
         t(
           lang,
-          'இந்த உலாவியில் நேரடி குரல் உணர்தல் (SpeechRecognition) இல்லை. கீழே உள்ள தட்டச்சு பெட்டியைப் பயன்படுத்தவும்.',
-          'Browser speech recognition is unavailable here. Please use the manual text input or quick-tap phrases below.'
+          'பாதுகாப்பற்ற HTTP முகவரியில் மைக்ரோஃபோன் இயங்காது. http://localhost:5173 அல்லது HTTPS-இல் திறக்கவும்.',
+          'Browser blocks microphone on non-HTTPS remote URLs. Open via http://localhost:5173 or HTTPS.'
         )
       );
       return;
     }
 
+    if (!speechCaps.recognitionSupported) {
+      setErrorMsg(
+        t(
+          lang,
+          'இந்த உலாவியில் நேரடி குரல் உணர்தல் (SpeechRecognition) இல்லை. Chrome/Edge-இல் திறக்கவும் அல்லது கீழே தட்டச்சு செய்யவும்.',
+          'Browser speech recognition is unavailable here (Firefox/unsupported browser). Open in Chrome/Edge or use text input below.'
+        )
+      );
+      return;
+    }
+
+    // Request mic permission & start live volume meter so user immediately sees mic is hearing audio
+    const monitor = await startMicLevelMonitor((lvl) => setMicLevel(lvl));
+    if (monitor.error) {
+      setErrorMsg(formatRecognitionError(monitor.error === 'NotAllowedError' ? 'not-allowed' : 'audio-capture'));
+      return;
+    }
+    stopMonitorRef.current = monitor.stop;
+
     setVoiceMode('listening');
     stopListeningRef.current = startListening({
       lang,
+      recognitionLang: recLang,
       onInterim: (txt) => setInterimText(txt),
       onFinal: (finalTxt) => {
-        stopListeningRef.current = null;
+        stopAllAudio();
         handleUserUtterance(finalTxt);
       },
       onError: (reason) => {
+        stopAllAudio();
         setVoiceMode('idle');
-        if (reason !== 'aborted' && reason !== 'no-speech') {
-          setErrorMsg(
-            t(
-              lang,
-              `குரல் பதிவில் சிக்கல் (${reason}). தட்டச்சு அல்லது மீண்டும் முயற்சிக்கவும்.`,
-              `Microphone recognition issue (${reason}). You can type your response below.`
-            )
-          );
+        if (reason !== 'aborted') {
+          setErrorMsg(formatRecognitionError(reason));
         }
       },
       onEnd: () => {
+        stopMonitorRef.current?.();
+        stopMonitorRef.current = null;
+        setMicLevel(0);
         setVoiceMode((curr) => (curr === 'listening' ? 'idle' : curr));
       },
     });
@@ -188,7 +279,9 @@ export const VoiceConversationPage: React.FC = () => {
 
   const handleResetConversation = async () => {
     stopSpeaking();
+    stopAllAudio();
     const fresh = createInitialConversationState(lang);
+    convStateRef.current = fresh;
     setConvState(fresh);
     if (activeReport) {
       await saveReportDraft(activeReport.id, { conversation_state: fresh });
@@ -221,18 +314,27 @@ export const VoiceConversationPage: React.FC = () => {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Left: Voice Conversation Interface */}
           <div className="flex flex-col rounded-2xl border border-[#DCE4DC] bg-white shadow-soft lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-[#ECEFE9] px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEFE9] px-5 py-4">
               <div>
                 <h1 className="text-lg font-extrabold text-[#174D35]">
                   {t(lang, 'தமிழ் குரல் உதவியாளர்', 'Tamil Voice Assistant')}
                 </h1>
                 <p className="text-xs text-[#788078]">
                   {speechCaps.recognitionSupported
-                    ? t(lang, 'ta-IN / en-IN உலாவி குரல் அங்கீகாரம் தயார்', 'Browser speech recognition ready (ta-IN / en-IN)')
+                    ? t(lang, `${recLang} குரல் அங்கீகாரம் தயார் (பேசவும் அல்லது தட்டச்சு செய்யவும்)`, `Speech recognition ready (${recLang})`)
                     : t(lang, 'குரல் அங்கீகாரம் இல்லை — தட்டச்சு & தமிழ் பொத்தான்கள் தயார்', 'Manual text & quick-tap mode active')}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  aria-label="Speech recognition language"
+                  value={recLang}
+                  onChange={(e) => setRecLang(e.target.value as RecognitionLanguage)}
+                  className="rounded-lg border border-[#DCE4DC] bg-[#F7F8F3] px-2 py-1.5 text-xs font-semibold text-[#174D35]"
+                >
+                  <option value="ta-IN">Mic: தமிழ் (ta-IN)</option>
+                  <option value="en-IN">Mic: English/Tanglish (en-IN)</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => speakAssistantReply(convState.lastPrompt)}
@@ -254,6 +356,7 @@ export const VoiceConversationPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     stopSpeaking();
+                    stopAllAudio();
                     setVoiceMode('idle');
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4DC] px-2.5 py-1.5 text-xs font-semibold text-[#788078] hover:bg-red-50 hover:text-red-700"
@@ -336,8 +439,22 @@ export const VoiceConversationPage: React.FC = () => {
                   </button>
                 </div>
 
+                {voiceMode === 'listening' && (
+                  <div className="mt-3 w-48">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8F0E7]">
+                      <div
+                        className="h-full bg-[#3D9460] transition-all duration-75"
+                        style={{ width: `${Math.max(8, micLevel)}%` }}
+                      />
+                    </div>
+                    <p className="mt-1 text-center text-[11px] text-[#525A52]">
+                      {t(lang, 'பேச முடிந்ததும் சிவப்பு பொத்தானைத் தட்டவும்', 'Tap red button when done speaking')}
+                    </p>
+                  </div>
+                )}
+
                 <p className="mt-2 text-xs font-semibold text-[#216B45]">
-                  {voiceMode === 'listening' && t(lang, 'கேட்டுக்கொண்டிருக்கிறேன்... பேசுங்கள்', 'Listening... Speak now')}
+                  {voiceMode === 'listening' && t(lang, `கேட்டுக்கொண்டிருக்கிறேன் (${recLang})... பேசுங்கள்`, `Listening (${recLang})... Speak now`)}
                   {voiceMode === 'processing' && t(lang, 'விவரங்களைப் பிரித்தெடுக்கிறேன்...', 'Extracting crop-loss details...')}
                   {voiceMode === 'speaking' && t(lang, 'பதில் வாசிக்கப்படுகிறது...', 'Speaking response...')}
                   {voiceMode === 'idle' && t(lang, 'பேச மைக்ரோஃபோனைத் தட்டவும் அல்லது கீழே தட்டச்சு செய்யவும்', 'Tap microphone to speak or type below')}
