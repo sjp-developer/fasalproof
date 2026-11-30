@@ -29,6 +29,7 @@ import {
   createInitialConversationState,
   getSuggestedReplies,
 } from '../services/voiceStateMachine';
+import { TN_DISTRICTS_LIST, TN_VILLAGES_LIST } from '../data/tnLocations';
 import { ConversationState } from '../types';
 import { Navbar } from '../components/Navbar';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
@@ -49,6 +50,7 @@ export const VoiceConversationPage: React.FC = () => {
   );
   const [voiceMode, setVoiceMode] = useState<'idle' | 'listening' | 'processing' | 'speaking'>('idle');
   const [recLang, setRecLang] = useState<RecognitionLanguage>(lang === 'ta' ? 'ta-IN' : 'en-IN');
+  const [pickerDistrict, setPickerDistrict] = useState<string>('Thanjavur');
   const [micLevel, setMicLevel] = useState(0);
   const [interimText, setInterimText] = useState('');
   const [manualText, setManualText] = useState('');
@@ -549,6 +551,60 @@ export const VoiceConversationPage: React.FC = () => {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* All 38 TN Districts & Villages Quick Picker when asking location */}
+              {(convState.currentField === 'village' || convState.currentField === 'district') && (
+                <div className="mt-3 rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#174D35]">
+                      {t(
+                        lang,
+                        'தமிழ்நாடு மாவட்டங்கள் (38) & ஊர்கள் — தேர்ந்தெடுக்கவும் அல்லது எவ்வூரையும் தட்டச்சு செய்யவும்:',
+                        'All 38 Tamil Nadu Districts & Villages (or speak/type any village):'
+                      )}
+                    </span>
+                    <select
+                      aria-label="Select Tamil Nadu District"
+                      value={pickerDistrict}
+                      onChange={(e) => {
+                        const dist = e.target.value;
+                        setPickerDistrict(dist);
+                        if (convState.currentField === 'district') {
+                          unlockAudioPlayback();
+                          handleUserUtterance(dist);
+                        }
+                      }}
+                      className="rounded-lg border border-[#DCE4DC] bg-white px-2.5 py-1 text-xs font-semibold text-[#174D35]"
+                    >
+                      {TN_DISTRICTS_LIST.map((d) => (
+                        <option key={d.name} value={d.name}>
+                          {lang === 'ta' ? `${d.ta} (${d.name})` : d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {convState.currentField === 'village' && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {TN_VILLAGES_LIST.filter((v) => v.district === pickerDistrict).map((v) => {
+                        const label = lang === 'ta' ? v.ta : v.village;
+                        return (
+                          <button
+                            key={v.village}
+                            type="button"
+                            onClick={() => {
+                              unlockAudioPlayback();
+                              handleUserUtterance(label);
+                            }}
+                            className="rounded-full border border-[#DCE4DC] bg-white px-2.5 py-1 text-[11px] font-medium text-[#174D35] hover:bg-[#E8F0E7]"
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 

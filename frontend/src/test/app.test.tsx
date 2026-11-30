@@ -99,6 +99,14 @@ describe('FasalProof Core Modules & UI Flows', () => {
     const sugarParsed = parseUtteranceLocally('சுகர் கேன்', 'crop');
     expect(sugarParsed.crop).toBe('sugarcane');
 
+    const pollachi = parseUtteranceLocally('பொள்ளாச்சி');
+    expect(pollachi.village).toBe('Pollachi');
+    expect(pollachi.district).toBe('Coimbatore');
+
+    const ramnad = parseUtteranceLocally('Paramakudi');
+    expect(ramnad.village).toBe('Paramakudi');
+    expect(ramnad.district).toBe('Ramanathapuram');
+
     const parsed = parseUtteranceLocally('நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.');
     expect(parsed.crop).toBe('paddy');
     expect(parsed.acres).toBe(2);

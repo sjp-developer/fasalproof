@@ -85,6 +85,13 @@ def test_tamil_voice_nlu_endpoint(client):
     assert ext2["damage_type"] == "heavy_rain"
     assert "Night" in ext2["incident_time"]
 
+    # Multi-district TN village extraction
+    res3 = client.post("/api/voice/parse", json={"text": "உத்திரமேரூர்"})
+    assert res3.status_code == 200
+    ext3 = res3.get_json()["extracted"]
+    assert ext3["village"] == "Uthiramerur"
+    assert ext3["district"] == "Kancheepuram"
+
     # TTS validation error on empty text
     tts_bad = client.post("/api/voice/tts", json={"text": ""})
     assert tts_bad.status_code == 400

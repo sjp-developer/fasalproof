@@ -1,3 +1,4 @@
+import { TN_DISTRICTS_LIST, TN_VILLAGES_LIST } from '../data/tnLocations';
 import { CROP_LABELS, DAMAGE_LABELS } from '../i18n/translations';
 import { ConversationState, ConversationTurn, CropLossReport, Language } from '../types';
 
@@ -77,40 +78,28 @@ const DAMAGE_MATCHERS: Record<string, string[]> = {
   pest: ['pest', 'disease', 'poochi', 'பூச்சி', 'நோய்', 'பெஸ்ட்'],
 };
 
-const VILLAGE_TO_DISTRICT: Record<string, { village: string; district: string }> = {
-  thiruvaiyaru: { village: 'Thiruvaiyaru', district: 'Thanjavur' },
-  திருவையாறு: { village: 'Thiruvaiyaru', district: 'Thanjavur' },
-  kumbakonam: { village: 'Kumbakonam', district: 'Thanjavur' },
-  கும்பகோணம்: { village: 'Kumbakonam', district: 'Thanjavur' },
-  pattukkottai: { village: 'Pattukkottai', district: 'Thanjavur' },
-  பட்டுக்கோட்டை: { village: 'Pattukkottai', district: 'Thanjavur' },
-  orathanadu: { village: 'Orathanadu', district: 'Thanjavur' },
-  ஒரத்தநாடு: { village: 'Orathanadu', district: 'Thanjavur' },
-  mannargudi: { village: 'Mannargudi', district: 'Tiruvarur' },
-  மன்னார்குடி: { village: 'Mannargudi', district: 'Tiruvarur' },
-  sirkazhi: { village: 'Sirkazhi', district: 'Mayiladuthurai' },
-  சீர்காழி: { village: 'Sirkazhi', district: 'Mayiladuthurai' },
-  chidambaram: { village: 'Chidambaram', district: 'Cuddalore' },
-  சிதம்பரம்: { village: 'Chidambaram', district: 'Cuddalore' },
-  lalgudi: { village: 'Lalgudi', district: 'Tiruchirappalli' },
-  லால்குடி: { village: 'Lalgudi', district: 'Tiruchirappalli' },
-  melur: { village: 'Melur', district: 'Madurai' },
-  மேலூர்: { village: 'Melur', district: 'Madurai' },
-};
+const VILLAGE_TO_DISTRICT: Record<string, { village: string; district: string }> = {};
+for (const entry of TN_VILLAGES_LIST) {
+  VILLAGE_TO_DISTRICT[entry.village.toLowerCase()] = {
+    village: entry.village,
+    district: entry.district,
+  };
+  VILLAGE_TO_DISTRICT[entry.ta] = {
+    village: entry.village,
+    district: entry.district,
+  };
+  for (const alias of entry.aliases || []) {
+    VILLAGE_TO_DISTRICT[alias.toLowerCase()] = {
+      village: entry.village,
+      district: entry.district,
+    };
+  }
+}
 
-const DISTRICTS: Record<string, string[]> = {
-  Thanjavur: ['thanjavur', 'tanjore', 'தஞ்சாவூர்', 'தஞ்சை'],
-  Tiruvarur: ['tiruvarur', 'thiruvarur', 'திருவாரூர்'],
-  Nagapattinam: ['nagapattinam', 'nagai', 'நாகப்பட்டினம்'],
-  Mayiladuthurai: ['mayiladuthurai', 'மயிலாடுதுறை'],
-  Cuddalore: ['cuddalore', 'கடலூர்'],
-  Madurai: ['madurai', 'மதுரை'],
-  Tiruchirappalli: ['tiruchirappalli', 'trichy', 'திருச்சி'],
-  Erode: ['erode', 'ஈரோடு'],
-  Coimbatore: ['coimbatore', 'kovai', 'கோயம்புத்தூர்'],
-  Salem: ['salem', 'சேலம்'],
-  Tirunelveli: ['tirunelveli', 'nellai', 'திருநெல்வேலி'],
-};
+const DISTRICTS: Record<string, string[]> = {};
+for (const d of TN_DISTRICTS_LIST) {
+  DISTRICTS[d.name] = d.aliases;
+}
 
 const QUESTION_ORDER = [
   'crop',
@@ -306,9 +295,13 @@ export function getSuggestedReplies(state: ConversationState, lang: Language): s
     case 'incident_time':
       return lang === 'ta' ? ['இரவு', 'காலை', 'தெரியல'] : ['Night', 'Morning', 'Skip'];
     case 'village':
-      return lang === 'ta' ? ['திருவையாறு', 'கும்பகோணம்', 'புரியல'] : ['Thiruvaiyaru', 'Kumbakonam', 'Help'];
+      return lang === 'ta'
+        ? ['திருவையாறு', 'கும்பகோணம்', 'மன்னார்குடி', 'சிதம்பரம்', 'மேலூர்', 'புரியல']
+        : ['Thiruvaiyaru', 'Kumbakonam', 'Mannargudi', 'Chidambaram', 'Melur', 'Help'];
     case 'district':
-      return lang === 'ta' ? ['தஞ்சாவூர்', 'திருவாரூர்', 'மதுரை'] : ['Thanjavur', 'Tiruvarur', 'Madurai'];
+      return lang === 'ta'
+        ? ['தஞ்சாவூர்', 'திருவாரூர்', 'நாகப்பட்டினம்', 'கடலூர்', 'மதுரை', 'திருச்சி']
+        : ['Thanjavur', 'Tiruvarur', 'Nagapattinam', 'Cuddalore', 'Madurai', 'Tiruchirappalli'];
     case 'survey_number':
       return lang === 'ta' ? ['142/3A', 'தெரியல'] : ['142/3A', 'Skip'];
     case 'policy_number':
@@ -462,6 +455,16 @@ export function parseUtteranceLocally(
     if (kws.some((kw) => lower.includes(kw))) {
       extracted.district = dist;
       break;
+    }
+  }
+
+  // Generic village pattern in free-form sentences ("village <name>" or "<name> village/கிராமம்")
+  if (!extracted.village) {
+    const vMatch =
+      cleaned.match(/(?:village|oor|ooru|ஊர்|கிராமம்)\s*[:#-]?\s*([A-Za-z\u0B80-\u0BFF\s]{2,40})/i) ||
+      cleaned.match(/([A-Za-z\u0B80-\u0BFF]{2,30})\s+(?:village|ooru|கிராமம்|ஊர்)\b/i);
+    if (vMatch && !isNonValuePhrase(vMatch[1].toLowerCase())) {
+      extracted.village = vMatch[1].trim();
     }
   }
 
