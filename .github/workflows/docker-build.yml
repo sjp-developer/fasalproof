@@ -1,0 +1,99 @@
+name: Docker Compose Build & Verify
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  docker-verify:
+    name: Build, Boot & Verify Containers
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify demo seed assets exist
+        run: |
+          test -f backend/seed_assets/demo-wide.jpg
+          test -f backend/seed_assets/demo-closeup.jpg
+          test -f backend/seed_assets/demo-boundary.jpg
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config
+
+      - name: Build frontend and backend images
+        run: docker compose build
+
+      - name: Start application containers
+        run: docker compose up -d
+
+      - name: Wait for backend and frontend health checks
+        run: |
+          for i in $(seq 1 30); do
+            BACKEND_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' fasalproof-backend 2>/dev/null || echo "starting")
+            FRONTEND_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' fasalproof-frontend 2>/dev/null || echo "starting")
+            echo "Attempt $i: backend=$BACKEND_HEALTH frontend=$FRONTEND_HEALTH"
+            if [ "$BACKEND_HEALTH" = "healthy" ] && [ "$FRONTEND_HEALTH" = "healthy" ]; then
+              break
+            fi
+            sleep 3
+          done
+          docker compose ps
+          test "$(docker inspect --format='{{.State.Health.Status}}' fasalproof-backend)" = "healthy"
+          test "$(docker inspect --format='{{.State.Health.Status}}' fasalproof-frontend)" = "healthy"
+
+      - name: Test backend /api/health endpoint
+        run: |
+          curl -fsS http://localhost:5000/api/health | tee /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json || grep -q '"status": "ok"' /tmp/health.json
+
+      - name: Test frontend HTTP response and Nginx API proxy
+        run: |
+          curl -fsS -I http://localhost:3000/ | head -n 5
+          curl -fsS http://localhost:3000/ | grep -qi "FasalProof"
+          curl -fsS http://localhost:3000/api/health
+
+      - name: Verify report persistence across container restart
+        run: |
+          TOKEN=$(curl -fsS -X POST http://localhost:5000/api/auth/demo-login \
+            -H "Content-Type: application/json" \
+            -d '{"mode":"demo_farmer"}' | python3 -c "import sys, json; print(json.load(sys.stdin)['token'])")
+          CREATED=$(curl -fsS -X POST http://localhost:5000/api/reports \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"crop":"paddy","damage_type":"heavy_rain","acres":2.0,"village":"Thiruvaiyaru","district":"Thanjavur"}' \
+            | python3 -c "import sys, json; print(json.load(sys.stdin)['report']['id'])")
+          echo "Created report ID: $CREATED"
+          docker compose restart backend
+          for i in $(seq 1 20); do
+            BACKEND_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' fasalproof-backend 2>/dev/null || echo "starting")
+            if [ "$BACKEND_HEALTH" = "healthy" ]; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS "http://localhost:5000/api/reports/$CREATED" \
+            -H "Authorization: Bearer $TOKEN" | grep -q "$CREATED"
+          curl -fsS "http://localhost:3000/api/reports/FP-DEMO-TVR01" \
+            -H "Authorization: Bearer $TOKEN" | grep -q "FP-DEMO-TVR01"
+          curl -fsS -I "http://localhost:3000/api/evidence/file/demo_wide.jpg" | head -n 1 | grep -q "200"
+          echo "Verified persistence for $CREATED and demo assets across backend container restart."
+
+      - name: Inspect container logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color
+
+      - name: Stop containers without deleting persistent volumes
+        if: always()
+        run: docker compose down
