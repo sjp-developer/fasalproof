@@ -8,7 +8,7 @@ interface Props {
   compact?: boolean;
 }
 
-export const BrandLogo: React.FC<Props> = ({ lang, isDemo = false, compact = false }) => {
+export const BrandLogo: React.FC<Props> = ({ lang, compact = false }) => {
   return (
     <div className="flex items-center gap-2.5">
       <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#174D35] text-white shadow-soft ring-1 ring-[#103D2B]/20">
@@ -46,11 +46,6 @@ export const BrandLogo: React.FC<Props> = ({ lang, isDemo = false, compact = fal
           <span className="text-lg font-extrabold tracking-tight text-[#174D35]">
             FasalProof
           </span>
-          {isDemo && (
-            <span className="rounded-md border border-[#D9A441]/40 bg-[#D9A441]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8A6112]">
-              Demo
-            </span>
-          )}
         </div>
         {!compact && (
           <p className="truncate text-[11px] font-medium text-[#7D857E]">

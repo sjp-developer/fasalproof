@@ -86,7 +86,7 @@ export const LandingPage: React.FC = () => {
                 onClick={handleTryDemo}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#D9A441]/50 bg-[#D9A441]/15 px-5 py-3.5 text-sm font-bold text-[#7A540E] transition hover:bg-[#D9A441]/25"
               >
-                {t(lang, 'மாதிரி அனுபவம் (Demo)', 'Launch Judge Demo')}
+                {t(lang, 'மாதிரிப் பார்வை', 'Sample Farmer Tour')}
               </button>
             </div>
 
@@ -373,7 +373,7 @@ export const LandingPage: React.FC = () => {
               {t(lang, 'உதவி & வழிகாட்டி', 'Help & Support')}
             </Link>
             <Link to="/login" className="hover:text-[#174D35]">
-              {t(lang, 'மாதிரி உள்நுழைவு', 'Demo Login')}
+              {t(lang, 'உள்நுழைக', 'Sign In')}
             </Link>
             <span>PMFBY Helpline Reference: 14447</span>
           </div>

@@ -32,11 +32,6 @@ export const ReportFlowHeader: React.FC = () => {
           <span className="rounded-xl bg-[#174D35] px-3 py-1 text-xs font-extrabold tracking-wide text-white">
             {activeReport.id}
           </span>
-          {activeReport.is_demo && (
-            <span className="rounded-lg border border-[#D9A441]/40 bg-[#D9A441]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#8A6112]">
-              {t(lang, 'மாதிரி அறிக்கை', 'Demonstration Data')}
-            </span>
-          )}
           <div className="flex items-center gap-2 rounded-xl bg-[#F6F7F1] px-3 py-1 text-xs">
             <span className="font-semibold text-[#7D857E]">
               {t(lang, 'நிறைவு:', 'Completeness:')}

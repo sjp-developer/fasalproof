@@ -67,11 +67,6 @@ export const ReportDetailPage: React.FC = () => {
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-extrabold text-[#103D2B]">{report.id}</h1>
-                {report.is_demo && (
-                  <span className="rounded-lg border border-[#D9A441]/40 bg-[#D9A441]/15 px-2.5 py-0.5 text-xs font-extrabold text-[#8A6112]">
-                    DEMO RECORD
-                  </span>
-                )}
               </div>
               <p className="mt-1 text-xs font-semibold text-[#7D857E]">
                 {t(lang, 'ஆதார நிறைவு:', 'Completeness:')}{' '}

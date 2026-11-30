@@ -361,8 +361,8 @@ describe('FasalProof Core Modules & UI Flows', () => {
     // 1. Landing Page
     expect(screen.getByText('Every Crop Loss Deserves Proof.')).toBeInTheDocument();
 
-    // 2. Navigate to Demo Farmer Dashboard via Demo button (rendered in Tamil by default)
-    await user.click(screen.getByRole('button', { name: /Launch Judge Demo|மாதிரி அனுபவம்/i }));
+    // 2. Navigate to Demo Farmer Dashboard via Sample Farmer Tour button (rendered in Tamil by default)
+    await user.click(screen.getByRole('button', { name: /Sample Farmer Tour|மாதிரிப் பார்வை|Launch Judge Demo|மாதிரி அனுபவம்/i }));
     await waitFor(
       () => {
         expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();

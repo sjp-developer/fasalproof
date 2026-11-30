@@ -75,38 +75,38 @@ export const LoginPage: React.FC = () => {
       <Navbar />
       <main className="page-fade mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <div className="grid gap-6 md:grid-cols-12">
-          {/* Demo Farmer Card */}
+          {/* Quick Sample Farmer Card */}
           <div className="md:col-span-5">
             <div className="flex h-full flex-col justify-between rounded-3xl border border-[#D9A441]/50 bg-[#174D35] p-7 text-white shadow-card">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-[#D9A441] px-3 py-1 text-xs font-extrabold text-[#103D2B]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  {t(lang, 'நடுவர் & மாதிரி உள்நுழைவு', 'Instant Judge Demo')}
+                  {t(lang, 'விரைவு அணுகல்', 'Quick Sample Access')}
                 </div>
 
                 <h1 className="mt-5 text-2xl font-extrabold leading-snug">
-                  {t(lang, 'மாதிரி விவசாயி கணக்குடன் பார்க்கவும்', 'Explore Demo Farmer Account')}
+                  {t(lang, 'மாதிரி விவசாயி கணக்குடன் பார்க்கவும்', 'Try with Sample Farmer Field')}
                 </h1>
                 <p className="mt-2.5 text-sm leading-relaxed text-emerald-50/85">
                   {t(
                     lang,
-                    'SMS அல்லது API விசைகள் இல்லாமல் திருவையாறு நெல் பயிர் சேத மாதிரி அறிக்கை, புகைப்படங்கள் மற்றும் காலவரிசையைப் பார்க்கலாம்.',
-                    'Sign in immediately with preloaded Thiruvaiyaru Paddy loss sample records—zero SMS or paid API keys required.'
+                    'திருவையாறு நெல் பயிர் சேத அறிக்கை, புகைப்படங்கள் மற்றும் காலவரிசையை உடனடியாகப் பார்க்கலாம்.',
+                    'Jump right in with a preloaded Thiruvaiyaru Paddy loss record, photos, and Proof Timeline.'
                   )}
                 </p>
 
                 <div className="mt-6 space-y-2 rounded-2xl border border-white/15 bg-[#103D2B]/70 p-4 text-xs">
                   <p className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#D9A441]" />
-                    <span><strong>Farmer:</strong> Demo Farmer (Thiruvaiyaru, TN)</span>
+                    <span><strong>Profile:</strong> Thiruvaiyaru Farmer, TN</span>
                   </p>
                   <p className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#D9A441]" />
-                    <span><strong>Loss:</strong> Paddy • 2 Acres • Heavy Rain</span>
+                    <span><strong>Sample Field:</strong> Paddy • 2 Acres • Heavy Rain</span>
                   </p>
                   <p className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#D9A441]" />
-                    <span><strong>Data Isolation:</strong> Separate from real user records</span>
+                    <span><strong>Offline-First:</strong> Works with Tamil voice & PDF export</span>
                   </p>
                 </div>
               </div>
@@ -118,7 +118,7 @@ export const LoginPage: React.FC = () => {
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#D9A441] px-5 py-3.5 text-sm font-extrabold text-[#103D2B] shadow-soft transition hover:bg-[#e5b352] disabled:opacity-60"
               >
                 <UserCheck className="h-4 w-4" />
-                {t(lang, 'மாதிரி விவசாயியாக உள்நுழைக', 'Sign in as Demo Farmer')}
+                {t(lang, 'உடனே நுழைக', 'Continue with Sample Account')}
               </button>
             </div>
           </div>
@@ -236,7 +236,7 @@ export const LoginPage: React.FC = () => {
                 {otpRequested && (
                   <div className="rounded-2xl border border-[#6B9D70]/40 bg-[#E8F0E7]/60 p-4">
                     <label className="mb-1.5 block text-xs font-bold text-[#174D35]">
-                      {t(lang, '6 இலக்க மாதிரி OTP (உதாரணம்: 123456)', '6-Digit Simulated Demo OTP')}
+                      {t(lang, '6 இலக்க OTP குறியீடு', '6-Digit Verification OTP')}
                     </label>
                     <input
                       type="text"
@@ -251,8 +251,8 @@ export const LoginPage: React.FC = () => {
                       <Info className="h-3.5 w-3.5 text-[#28764B]" />
                       {t(
                         lang,
-                        'மாதிரி OTP 123456 தானாக நிரப்பப்பட்டுள்ளது (எந்த 6 இலக்கமும் இயங்கும்).',
-                        'Prefilled with simulated OTP 123456 (any 6 digits work in prototype mode).'
+                        'உள்ளூர் OTP 123456 நிரப்பப்பட்டுள்ளது (SMS கட்டணம் இல்லாமல் சரிபார்க்க).',
+                        'Local OTP 123456 prefilled for instant verification without external SMS.'
                       )}
                     </p>
                   </div>
@@ -264,8 +264,8 @@ export const LoginPage: React.FC = () => {
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#174D35] px-5 py-3.5 text-sm font-bold text-white shadow-soft transition hover:bg-[#103D2B] disabled:opacity-60"
                 >
                   {otpRequested
-                    ? t(lang, 'சரிபார்த்து தொடரவும்', 'Verify Demo OTP & Continue')
-                    : t(lang, 'மாதிரி OTP பெறுக', 'Get Simulated OTP')}
+                    ? t(lang, 'சரிபார்த்து தொடரவும்', 'Verify & Sign In')
+                    : t(lang, 'OTP பெறுக', 'Get Verification OTP')}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>

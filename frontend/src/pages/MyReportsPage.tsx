@@ -273,11 +273,6 @@ export const MyReportsPage: React.FC = () => {
                       <span className="rounded-lg bg-[#E8F0E7] px-2.5 py-1 text-xs font-extrabold text-[#174D35]">
                         {r.id}
                       </span>
-                      {r.is_demo && (
-                        <span className="rounded-md border border-[#D9A441]/40 bg-[#D9A441]/15 px-2 py-0.5 text-[10px] font-bold text-[#8A6112]">
-                          DEMO
-                        </span>
-                      )}
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusMeta.badgeClass}`}
                       >

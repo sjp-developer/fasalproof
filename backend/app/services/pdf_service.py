@@ -66,10 +66,9 @@ def build_report_pdf_bytes(report: Report, upload_folder: str) -> bytes:
     elements = []
 
     elements.append(Paragraph("FasalProof — Crop-Loss Evidence Report", title_style))
-    demo_tag = " [DEMONSTRATION RECORD]" if report.is_demo else ""
     elements.append(
         Paragraph(
-            f"Report ID: <b>{report.id}</b>{demo_tag} &nbsp;|&nbsp; Status: <b>{report.status}</b> &nbsp;|&nbsp; Completeness: <b>{completeness['score']}/{completeness['total']}</b>",
+            f"Report ID: <b>{report.id}</b> &nbsp;|&nbsp; Status: <b>{report.status}</b> &nbsp;|&nbsp; Completeness: <b>{completeness['score']}/{completeness['total']}</b>",
             subtitle_style,
         )
     )

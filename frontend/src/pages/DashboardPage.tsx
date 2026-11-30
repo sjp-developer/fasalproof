@@ -16,7 +16,6 @@ import {
   Mic,
   Plus,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { labelForCrop, STATUS_LABELS, t } from '../i18n/translations';
@@ -91,19 +90,6 @@ export const DashboardPage: React.FC = () => {
       <Navbar />
 
       <main className="page-fade mx-auto max-w-7xl px-4 py-7 sm:px-6">
-        {user?.is_demo && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9A441]/45 bg-[#FEF9EC] px-4 py-3 text-xs text-[#7A540E]">
-            <span className="inline-flex items-center gap-2 font-semibold">
-              <Sparkles className="h-4 w-4 text-[#D9A441]" />
-              {t(
-                lang,
-                'மாதிரி பயன்முறை (Demonstration Mode): கீழே உள்ள திருவையாறு நெல் அறிக்கை மாதிரித் தரவு மட்டுமே; உண்மையான விவசாயி தரவிலிருந்து தனித்து வைக்கப்பட்டுள்ளது.',
-                'Demonstration Mode active: The preloaded Thiruvaiyaru paddy record is clearly marked sample data, separate from private farmer records.'
-              )}
-            </span>
-          </div>
-        )}
-
         {/* Welcome Hero */}
         <section className="relative mb-7 overflow-hidden rounded-3xl border border-[#174D35]/15 bg-[#174D35] text-white shadow-card">
           <img
@@ -320,11 +306,6 @@ export const DashboardPage: React.FC = () => {
                               <span className="rounded-lg bg-[#E8F0E7] px-2.5 py-1 text-xs font-extrabold text-[#174D35]">
                                 {r.id}
                               </span>
-                              {r.is_demo && (
-                                <span className="rounded-md border border-[#D9A441]/40 bg-[#D9A441]/15 px-2 py-0.5 text-[10px] font-bold text-[#8A6112]">
-                                  DEMO
-                                </span>
-                              )}
                             </div>
                             <span
                               className={`rounded-full border px-3 py-0.5 text-[11px] font-bold ${statusMeta.badgeClass}`}
