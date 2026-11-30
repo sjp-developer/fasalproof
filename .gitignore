@@ -5,6 +5,7 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+.runtime_secret
 .venv/
 venv/
 .pytest_cache/

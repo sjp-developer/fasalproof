@@ -61,6 +61,28 @@ docker compose up --build
 
 ---
 
+## Environment Variables & API Keys
+
+**No paid API keys are required to start or use FasalProof.** The application runs with a deterministic Tamil/Tanglish/English NLU engine, 9-point completeness validator, SQLite persistence, and optional free neural TTS (`edge-tts`) out of the box.
+
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `FLASK_ENV` | No | `development` (`production` in Docker) | Flask runtime mode |
+| `PORT` | No | `5000` | Backend HTTP port |
+| `SECRET_KEY` | No | Auto-generated runtime secret | HMAC token signing secret (never hardcoded; auto-persisted if unset) |
+| `DATABASE_URL` | No | `sqlite:///fasalproof.db` | SQLAlchemy DB URI (`sqlite:////app/data/fasalproof.db` in Docker) |
+| `UPLOAD_FOLDER` | No | `uploads` | Directory for uploaded evidence photographs |
+| `MAX_CONTENT_LENGTH_MB` | No | `10` | Maximum image upload size in MB |
+| `CORS_ORIGINS` | No | `http://localhost:5173,...` | Allowed frontend origins for `/api/*` |
+| `AI_PROVIDER` | No | `none` | Optional AI enhancer toggle (`none` = deterministic rule engine) |
+| `OPENAI_API_KEY` | No | Unset | Optional external LLM key (not required; unused by default) |
+| `GEMINI_API_KEY` | No | Unset | Optional external LLM key (not required; unused by default) |
+| `VITE_API_BASE_URL` | No | `http://localhost:5000/api` (`/api` in Docker) | Frontend API base URL |
+
+See [.env.example](.env.example) for a copyable template.
+
+---
+
 ## Local Development Setup
 
 ### 1. Backend (Flask)
