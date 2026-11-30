@@ -12,6 +12,13 @@ import {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
+type UnauthorizedHandler = () => void;
+let onUnauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  onUnauthorizedHandler = handler;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -62,6 +69,9 @@ async function request<T>(
   }
 
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      onUnauthorizedHandler?.();
+    }
     throw new ApiError(
       String(json.error || `Request failed (${res.status})`),
       res.status,
@@ -210,6 +220,9 @@ export const api = {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {
+      if (res.status === 401) {
+        onUnauthorizedHandler?.();
+      }
       throw new ApiError('Failed to download report PDF', res.status);
     }
     return res.blob();

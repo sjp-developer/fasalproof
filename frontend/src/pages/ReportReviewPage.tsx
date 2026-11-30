@@ -64,7 +64,7 @@ export const ReportReviewPage: React.FC = () => {
         survey_number: activeReport.survey_number || '',
         policy_number: activeReport.policy_number || '',
       });
-      runCompletenessCheck(activeReport.id);
+      runCompletenessCheck(activeReport.id).catch(() => {});
     }
   }, [activeReport?.id]);
 

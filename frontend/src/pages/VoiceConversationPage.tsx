@@ -96,7 +96,7 @@ export const VoiceConversationPage: React.FC = () => {
 
   useEffect(() => {
     if (!activeReport) {
-      createNewReport();
+      createNewReport().catch(() => {});
     } else if (activeReport.conversation_state && convStateRef.current.turns.length <= 1) {
       setConvState(activeReport.conversation_state);
     }

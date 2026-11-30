@@ -8,7 +8,7 @@ import {
   parseUtteranceLocally,
 } from '../services/voiceStateMachine';
 import { evaluateCompletenessLocally } from '../services/localValidation';
-import { cacheReportLocally, getLocalReport } from '../services/offlineDb';
+import { cacheReportLocally, enqueueMutation, getLocalReport, listPendingMutations, removeMutation } from '../services/offlineDb';
 import { startListening } from '../services/speech';
 import { CropLossReport } from '../types';
 
@@ -411,4 +411,170 @@ describe('FasalProof Core Modules & UI Flows', () => {
 
     vi.unstubAllGlobals();
   }, 15000);
+
+  it('clears stale session on 401 without storming protected endpoints or queueing offline retries', async () => {
+    localStorage.setItem('fasalproof_token', 'stale-expired-token');
+    localStorage.setItem(
+      'fasalproof_user',
+      JSON.stringify({
+        id: 'old-user-1',
+        name: 'Demo Farmer',
+        mobile: '9876543210',
+        role: 'farmer',
+        language: 'en',
+        is_demo: true,
+      })
+    );
+    localStorage.setItem('fasalproof_active_report_id', 'FP-2026-7ECC75');
+    window.history.pushState({}, '', '/dashboard');
+
+    const calledUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        calledUrls.push(url);
+        return new Response(JSON.stringify({ error: 'Authentication required', code: 'UNAUTHORIZED' }), {
+          status: 401,
+        });
+      })
+    );
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(localStorage.getItem('fasalproof_token')).toBeNull();
+      expect(localStorage.getItem('fasalproof_user')).toBeNull();
+    });
+
+    // Must not call protected report/dashboard endpoints after /users/me returned 401
+    expect(calledUrls.some((u) => u.includes('/reports'))).toBe(false);
+    expect(calledUrls.some((u) => u.includes('/dashboard/stats'))).toBe(false);
+
+    vi.unstubAllGlobals();
+  });
+
+  it('merges duplicate update_report offline mutations and aborts sync immediately on 401', async () => {
+    const existing = await listPendingMutations();
+    for (const m of existing) {
+      await removeMutation(m.id);
+    }
+
+    await enqueueMutation({
+      id: 'm1',
+      userId: 'u-1',
+      reportId: 'FP-TEST-1',
+      kind: 'update_report',
+      payload: { crop: 'paddy' },
+      baseUpdatedAt: '2026-11-30T10:00:00Z',
+      createdAt: '2026-11-30T10:01:00Z',
+      attempts: 0,
+    });
+    await enqueueMutation({
+      id: 'm2',
+      userId: 'u-1',
+      reportId: 'FP-TEST-1',
+      kind: 'update_report',
+      payload: { acres: 3 },
+      baseUpdatedAt: '2026-11-30T10:02:00Z',
+      createdAt: '2026-11-30T10:02:00Z',
+      attempts: 0,
+    });
+    await enqueueMutation({
+      id: 'm3',
+      userId: 'u-1',
+      reportId: 'FP-TEST-2',
+      kind: 'update_report',
+      payload: { village: 'Thiruvaiyaru' },
+      createdAt: '2026-11-30T10:03:00Z',
+      attempts: 0,
+    });
+
+    const merged = await listPendingMutations();
+    expect(merged.length).toBe(2);
+    expect(merged[0].payload).toEqual({ crop: 'paddy', acres: 3 });
+    expect(merged[0].baseUpdatedAt).toBe('2026-11-30T10:00:00Z');
+
+    localStorage.setItem('fasalproof_token', 'stale-token');
+    localStorage.setItem(
+      'fasalproof_user',
+      JSON.stringify({
+        id: 'u-1',
+        name: 'Farmer',
+        mobile: '9876543210',
+        role: 'farmer',
+        language: 'en',
+        is_demo: false,
+      })
+    );
+
+    let putCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/users/me')) {
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: 'u-1',
+                name: 'Farmer',
+                mobile: '9876543210',
+                role: 'farmer',
+                language: 'en',
+                is_demo: false,
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        if (init?.method === 'PUT') {
+          putCalls += 1;
+          return new Response(JSON.stringify({ error: 'Authentication required', code: 'UNAUTHORIZED' }), {
+            status: 401,
+          });
+        }
+        if (url.endsWith('/dashboard/stats')) {
+          return new Response(
+            JSON.stringify({
+              is_demo: false,
+              stats: {
+                total_reports: 0,
+                draft_reports: 0,
+                ready_reports: 0,
+                submission_attempted_reports: 0,
+                acknowledged_reports: 0,
+                average_completeness_pct: 0,
+              },
+              recent_reports: [],
+            }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/reports')) {
+          return new Response(JSON.stringify({ reports: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      })
+    );
+
+    window.history.pushState({}, '', '/dashboard');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();
+    });
+
+    window.dispatchEvent(new Event('online'));
+
+    await waitFor(() => {
+      expect(putCalls).toBe(1);
+      expect(localStorage.getItem('fasalproof_token')).toBeNull();
+    });
+
+    for (const m of await listPendingMutations()) {
+      await removeMutation(m.id);
+    }
+    vi.unstubAllGlobals();
+  });
 });

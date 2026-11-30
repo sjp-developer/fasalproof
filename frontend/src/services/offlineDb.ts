@@ -7,6 +7,7 @@ const STORE_QUEUE = 'pending_mutations';
 
 export interface PendingMutation {
   id: string;
+  userId?: string;
   reportId: string;
   kind: 'create_report' | 'update_report' | 'upload_evidence';
   payload: Record<string, unknown>;
@@ -114,6 +115,25 @@ export async function deleteLocalReport(reportId: string): Promise<void> {
 
 export async function enqueueMutation(mutation: PendingMutation): Promise<void> {
   try {
+    if (mutation.kind === 'update_report') {
+      const existingList = await listPendingMutations();
+      const existing = existingList.find(
+        (m) => m.kind === 'update_report' && m.reportId === mutation.reportId
+      );
+      if (existing) {
+        const merged: PendingMutation = {
+          ...existing,
+          userId: mutation.userId || existing.userId,
+          payload: { ...existing.payload, ...mutation.payload },
+          baseUpdatedAt: existing.baseUpdatedAt || mutation.baseUpdatedAt,
+          createdAt: mutation.createdAt,
+          attempts: 0,
+          lastError: undefined,
+        };
+        await withStore(STORE_QUEUE, 'readwrite', (store) => store.put(merged));
+        return;
+      }
+    }
     await withStore(STORE_QUEUE, 'readwrite', (store) => store.put(mutation));
   } catch {
     // ignore

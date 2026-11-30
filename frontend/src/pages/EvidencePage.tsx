@@ -88,13 +88,13 @@ export const EvidencePage: React.FC = () => {
 
   useEffect(() => {
     if (!activeReport) {
-      createNewReport();
+      createNewReport().catch(() => {});
     } else if (activeReport.latitude != null && activeReport.longitude != null) {
       setGpsStatus('granted');
       setManualLat(String(activeReport.latitude));
       setManualLng(String(activeReport.longitude));
     }
-  }, [activeReport, createNewReport]);
+  }, [activeReport?.id, activeReport?.latitude, activeReport?.longitude, createNewReport]);
 
   useEffect(() => {
     return () => {

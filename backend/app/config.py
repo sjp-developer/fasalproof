@@ -25,8 +25,15 @@ def _resolve_secret_key() -> str:
             if stored:
                 return stored
         generated = secrets.token_hex(32)
-        secret_file.write_text(generated, encoding="utf-8")
-        return generated
+        try:
+            with secret_file.open("x", encoding="utf-8") as fh:
+                fh.write(generated)
+            return generated
+        except FileExistsError:
+            stored = secret_file.read_text(encoding="utf-8").strip()
+            if stored:
+                return stored
+            return generated
     except OSError:
         return secrets.token_hex(32)
 
