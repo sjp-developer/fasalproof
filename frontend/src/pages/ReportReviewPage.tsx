@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CROP_LABELS, DAMAGE_LABELS, labelForCrop, labelForDamage, STATUS_LABELS, t } from '../i18n/translations';
-import { api } from '../services/api';
+import { api, resolveFileUrl } from '../services/api';
 import { speakText, stopSpeaking, unlockAudioPlayback } from '../services/speech';
 import { BrandLogo } from '../components/BrandLogo';
 import { Navbar } from '../components/Navbar';
@@ -408,7 +408,7 @@ export const ReportReviewPage: React.FC = () => {
                       className="overflow-hidden rounded-2xl border border-[#E0E7DF] bg-[#F6F7F1]"
                     >
                       <img
-                        src={ev.local_preview_url || ev.file_url}
+                        src={resolveFileUrl(ev.local_preview_url || ev.file_url)}
                         alt={ev.category}
                         className="h-36 w-full object-cover"
                       />

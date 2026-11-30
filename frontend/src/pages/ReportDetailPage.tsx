@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Clock, Download, Edit3, Send, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { labelForCrop, labelForDamage, STATUS_LABELS, t } from '../i18n/translations';
-import { api } from '../services/api';
+import { api, resolveFileUrl } from '../services/api';
 import { CropLossReport } from '../types';
 import { Navbar } from '../components/Navbar';
 
@@ -150,7 +150,7 @@ export const ReportDetailPage: React.FC = () => {
                     className="overflow-hidden rounded-2xl border border-[#E0E7DF] bg-[#F6F7F1]"
                   >
                     <img
-                      src={ev.local_preview_url || ev.file_url}
+                      src={resolveFileUrl(ev.local_preview_url || ev.file_url)}
                       alt={ev.category}
                       className="h-44 w-full object-cover"
                     />

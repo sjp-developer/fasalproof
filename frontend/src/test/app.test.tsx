@@ -10,6 +10,7 @@ import {
 import { evaluateCompletenessLocally } from '../services/localValidation';
 import { cacheReportLocally, enqueueMutation, getLocalReport, listPendingMutations, removeMutation } from '../services/offlineDb';
 import { SyncStatusBadge } from '../components/SyncStatusBadge';
+import { resolveApiBase, resolveFileUrl } from '../services/api';
 import { startListening } from '../services/speech';
 import { CropLossReport } from '../types';
 
@@ -580,5 +581,18 @@ describe('FasalProof Core Modules & UI Flows', () => {
     const { container } = render(<SyncStatusBadge status="sync_failed" lang="en" pendingCount={3} />);
     expect(container.firstChild).toBeNull();
     expect(screen.queryByText(/Sync failed/i)).toBeNull();
+  });
+
+  it('normalizes VITE_API_BASE_URL without /api and resolves cross-origin evidence URLs', () => {
+    expect(resolveApiBase(undefined)).toBe('/api');
+    expect(resolveApiBase('https://fasalproof-7nbk.onrender.com')).toBe('https://fasalproof-7nbk.onrender.com/api');
+    expect(resolveApiBase('https://fasalproof-7nbk.onrender.com/')).toBe('https://fasalproof-7nbk.onrender.com/api');
+    expect(resolveApiBase('https://fasalproof-7nbk.onrender.com/api/')).toBe('https://fasalproof-7nbk.onrender.com/api');
+    expect(
+      resolveFileUrl('/api/evidence/file/demo_wide.jpg', 'https://fasalproof-7nbk.onrender.com/api')
+    ).toBe('https://fasalproof-7nbk.onrender.com/api/evidence/file/demo_wide.jpg');
+    expect(resolveFileUrl('blob:http://localhost:5173/123', 'https://fasalproof-7nbk.onrender.com/api')).toBe(
+      'blob:http://localhost:5173/123'
+    );
   });
 });

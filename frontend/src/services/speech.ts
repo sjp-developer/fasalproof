@@ -1,4 +1,5 @@
 import { Language } from '../types';
+import { API_BASE } from './api';
 
 export interface SpeechCapabilities {
   recognitionSupported: boolean;
@@ -31,8 +32,6 @@ interface SpeechRecognitionEventLike {
     0: { transcript: string; confidence: number };
   }>;
 }
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 let speechUtteranceGen = 0;
 let sharedAudio: HTMLAudioElement | null = null;

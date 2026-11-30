@@ -10,7 +10,29 @@ import {
   UserRole,
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+export function resolveApiBase(raw?: string): string {
+  const trimmed = (raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '/api';
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+}
+
+export const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE_URL);
+
+export function resolveFileUrl(url?: string, base: string = API_BASE): string {
+  if (!url) return '';
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:')
+  ) {
+    return url;
+  }
+  if (url.startsWith('/api/')) {
+    return `${base}${url.slice(4)}`;
+  }
+  return url;
+}
 
 type UnauthorizedHandler = () => void;
 let onUnauthorizedHandler: UnauthorizedHandler | null = null;

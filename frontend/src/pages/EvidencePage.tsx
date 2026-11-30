@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
+import { resolveFileUrl } from '../services/api';
 import { PhotoCategory } from '../types';
 import { Navbar } from '../components/Navbar';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
@@ -509,7 +510,7 @@ export const EvidencePage: React.FC = () => {
                   {existing ? (
                     <div className="mt-4 overflow-hidden rounded-2xl border border-[#E0E7DF] bg-[#F6F7F1]">
                       <img
-                        src={existing.local_preview_url || existing.file_url}
+                        src={resolveFileUrl(existing.local_preview_url || existing.file_url)}
                         alt={slot.en}
                         className="h-48 w-full object-cover"
                       />

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { STATUS_LABELS, t } from '../i18n/translations';
-import { api } from '../services/api';
+import { api, resolveFileUrl } from '../services/api';
 import { TimelineEventItem } from '../types';
 import { Navbar } from '../components/Navbar';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
@@ -186,7 +186,7 @@ export const TimelinePage: React.FC = () => {
                           {relatedPhoto && (
                             <div className="flex items-center gap-3 rounded-xl border border-[#DCE4DC] bg-white p-2.5">
                               <img
-                                src={relatedPhoto.local_preview_url || relatedPhoto.file_url}
+                                src={resolveFileUrl(relatedPhoto.local_preview_url || relatedPhoto.file_url)}
                                 alt={relatedPhoto.category}
                                 className="h-14 w-20 rounded-lg object-cover"
                               />
