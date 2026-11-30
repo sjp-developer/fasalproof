@@ -287,11 +287,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const allQueue = await listPendingMutations();
       const uid = userIdRef.current;
-      const queue = uid ? allQueue.filter((m) => !m.userId || m.userId === uid) : allQueue;
-      if (queue.length === 0) {
+      const rawQueue = uid ? allQueue.filter((m) => !m.userId || m.userId === uid) : allQueue;
+      if (rawQueue.length === 0) {
         setGlobalSyncStatus('synced');
         setPendingCount(0);
         return;
+      }
+
+      // Collapse any duplicate update_report entries per reportId so sequential edits
+      // do not self-conflict (409) against an earlier mutation in the same queue.
+      const collapsedUpdateByReport = new Map<string, PendingMutation>();
+      const queue: PendingMutation[] = [];
+      for (const item of rawQueue) {
+        if (item.kind !== 'update_report') {
+          queue.push(item);
+          continue;
+        }
+        const prev = collapsedUpdateByReport.get(item.reportId);
+        if (prev) {
+          prev.payload = { ...prev.payload, ...item.payload };
+          prev.createdAt = item.createdAt;
+          prev.baseUpdatedAt = prev.baseUpdatedAt || item.baseUpdatedAt;
+          await removeMutation(item.id);
+          await updateMutation(prev);
+        } else {
+          const clone = { ...item, payload: { ...item.payload } };
+          collapsedUpdateByReport.set(item.reportId, clone);
+          queue.push(clone);
+        }
       }
 
       const tempIdMap = new Map<string, string>();
@@ -387,7 +410,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveCompleteness(evaluateCompletenessLocally(serverReport));
       }
       await removeMutation(mutation.id);
+      const remaining = await listPendingMutations();
+      for (const m of remaining) {
+        if (m.kind === 'update_report' && m.reportId === serverReport.id) {
+          await removeMutation(m.id);
+        }
+      }
       setSyncConflict(null);
+      await refreshReports();
       await syncPendingQueue();
     },
     [syncConflict, syncPendingQueue]
