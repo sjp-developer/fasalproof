@@ -132,7 +132,26 @@ describe('FasalProof Core Modules & UI Flows', () => {
     const step2 = advanceConversation(step1.nextState, updatedReport, 'ஆமா', 'ta');
     expect(step2.nextState.phase).toBe('asking');
     expect(step2.nextState.currentField).toBe('village');
-    expect(step2.replyText).toBe('எந்த ஊர்?');
+    expect(step2.replyText).toContain('ஊர்');
+
+    // Saying "energy purila" / "புரியல" must NOT overwrite village and must explain simply
+    const stepConfused = advanceConversation(step2.nextState, updatedReport, 'energy purila', 'ta');
+    expect(stepConfused.updatedFields.village).toBeUndefined();
+    expect(stepConfused.nextState.currentField).toBe('village');
+    expect(stepConfused.replyText).not.toContain('energy purila');
+    expect(stepConfused.replyText).toContain('பரவாயில்லை');
+
+    // Saying "இல்லை" must NOT overwrite village
+    const stepDeny = advanceConversation(stepConfused.nextState, updatedReport, 'இல்லை', 'ta');
+    expect(stepDeny.updatedFields.village).toBeUndefined();
+    expect(stepDeny.replyText).not.toContain('இல்லை. சரியா?');
+
+    // Giving village moves naturally to next question without nagging "சரியா?"
+    const stepVillage = advanceConversation(stepDeny.nextState, updatedReport, 'திருவையாறு', 'ta');
+    expect(stepVillage.updatedFields.village).toBe('Thiruvaiyaru');
+    expect(stepVillage.nextState.phase).toBe('asking');
+    expect(stepVillage.replyText).toContain('Thiruvaiyaru');
+    expect(stepVillage.replyText).not.toContain('சரியா?');
   });
 
   it('evaluates 9-point completeness accurately and flags missing items', () => {

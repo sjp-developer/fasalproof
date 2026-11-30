@@ -26,20 +26,11 @@ import {
 import {
   advanceConversation,
   createInitialConversationState,
+  getSuggestedReplies,
 } from '../services/voiceStateMachine';
 import { ConversationState } from '../types';
 import { Navbar } from '../components/Navbar';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
-
-const SAMPLE_UTTERANCES = [
-  {
-    ta: 'நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.',
-    en: 'Yesterday night heavy rain, my paddy 2 acres damaged.',
-  },
-  { ta: 'ஆமா', en: 'Yes' },
-  { ta: 'திருவையாறு, தஞ்சாவூர்', en: 'Thiruvaiyaru, Thanjavur' },
-  { ta: 'சர்வே எண் 142/3A', en: 'Survey no 142/3A' },
-];
 
 export const VoiceConversationPage: React.FC = () => {
   const {
@@ -497,15 +488,14 @@ export const VoiceConversationPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Quick Sample Phrases */}
-              <div className="mt-4">
-                <p className="mb-1.5 text-[11px] font-semibold text-[#788078]">
-                  {t(lang, 'விரைவு உதாரணங்கள் (தட்டிப் பயன்படுத்தவும்):', 'Quick-tap phrases (also great for demo):')}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {SAMPLE_UTTERANCES.map((item, idx) => {
-                    const phrase = lang === 'ta' ? item.ta : item.en;
-                    return (
+              {/* Dynamic Contextual Quick-Tap Phrases */}
+              {getSuggestedReplies(convState, lang).length > 0 && (
+                <div className="mt-4">
+                  <p className="mb-1.5 text-[11px] font-semibold text-[#788078]">
+                    {t(lang, 'விரைவு பதில்கள் (தட்டிப் பதிலளிக்கலாம்):', 'Quick-tap suggestions:')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {getSuggestedReplies(convState, lang).map((phrase, idx) => (
                       <button
                         key={idx}
                         type="button"
@@ -514,10 +504,10 @@ export const VoiceConversationPage: React.FC = () => {
                       >
                         {phrase}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Manual Text Fallback */}
               <form onSubmit={handleSendManual} className="mt-4 flex gap-2">
