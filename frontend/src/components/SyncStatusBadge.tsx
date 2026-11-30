@@ -13,9 +13,9 @@ interface Props {
 export const SyncStatusBadge: React.FC<Props> = ({ status, lang, pendingCount = 0, onRetry }) => {
   if (status === 'saved_offline') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
-        <CloudOff className="h-3.5 w-3.5" />
-        {t(lang, 'தொலைபேசியில் சேமிக்கப்பட்டது', 'Saved on phone')}
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D9A441]/40 bg-[#D9A441]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7A540E]">
+        <CloudOff className="h-3 w-3" />
+        {t(lang, 'தொலைபேசியில் சேமிப்பு', 'Saved on phone')}
       </span>
     );
   }
@@ -24,10 +24,10 @@ export const SyncStatusBadge: React.FC<Props> = ({ status, lang, pendingCount = 
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-900 hover:bg-sky-100"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#28764B]/30 bg-[#E8F0E7] px-2.5 py-1 text-[11px] font-semibold text-[#174D35] transition hover:bg-[#dce8db]"
       >
-        <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-        {t(lang, `ஒத்திசைக்கக் காத்திருக்கிறது (${pendingCount})`, `Waiting to sync (${pendingCount})`)}
+        <RefreshCw className="h-3 w-3 animate-spin" />
+        {t(lang, `ஒத்திசைவு (${pendingCount})`, `Syncing (${pendingCount})`)}
       </button>
     );
   }
@@ -36,16 +36,16 @@ export const SyncStatusBadge: React.FC<Props> = ({ status, lang, pendingCount = 
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-100"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#C74B4B]/40 bg-[#C74B4B]/10 px-2.5 py-1 text-[11px] font-semibold text-[#9D2E2E] transition hover:bg-[#C74B4B]/15"
       >
-        <AlertCircle className="h-3.5 w-3.5" />
-        {t(lang, 'ஒத்திசைவு தோல்வி — மீண்டும் முயற்சிக்கவும்', 'Sync failed — Retry')}
+        <AlertCircle className="h-3 w-3" />
+        {t(lang, 'மீண்டும் ஒத்திசை', 'Sync failed — Retry')}
       </button>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-900">
-      <CheckCircle2 className="h-3.5 w-3.5" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#6B9D70]/30 bg-[#E8F0E7]/70 px-2.5 py-1 text-[11px] font-semibold text-[#174D35]">
+      <CheckCircle2 className="h-3 w-3 text-[#28764B]" />
       {t(lang, 'ஒத்திசைக்கப்பட்டது', 'Synced')}
     </span>
   );

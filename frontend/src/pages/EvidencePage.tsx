@@ -5,8 +5,12 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
+  Compass,
+  Focus,
+  Image as ImageIcon,
   MapPin,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -15,9 +19,12 @@ import { t } from '../i18n/translations';
 import { PhotoCategory } from '../types';
 import { Navbar } from '../components/Navbar';
 import { ReportFlowHeader } from '../components/ReportFlowHeader';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ToastBanner, ToastItem } from '../components/Toast';
 
 const PHOTO_CATEGORIES: Array<{
   category: PhotoCategory;
+  icon: typeof ImageIcon;
   ta: string;
   en: string;
   hintTa: string;
@@ -25,24 +32,27 @@ const PHOTO_CATEGORIES: Array<{
 }> = [
   {
     category: 'wide',
-    ta: '1. முழு வயல் புகைப்படம் (Wide)',
+    icon: ImageIcon,
+    ta: '1. முழு வயல் புகைப்படம்',
     en: '1. Wide Field Photograph',
-    hintTa: 'பாதிக்கப்பட்ட முழு வயல் பரப்பும் தெரியும்படி எடுக்கவும்.',
-    hintEn: 'Capture the wider damaged field and waterlogging.',
+    hintTa: 'பாதிக்கப்பட்ட முழு வயல் பரப்பும் நீர் தேக்கமும் தெரியும்படி எடுக்கவும்.',
+    hintEn: 'Capture the wider damaged field area and standing water.',
   },
   {
     category: 'closeup',
-    ta: '2. சேதமான பயிர் அருகில் (Close-up)',
-    en: '2. Close-up Crop Damage',
-    hintTa: 'சாய்ந்த அல்லது அழுகிய பயிர் கதிர்களை அருகில் காட்டவும்.',
-    hintEn: 'Focus closely on damaged stems, panicles, or roots.',
+    icon: Focus,
+    ta: '2. சேதமான பயிர் அருகில்',
+    en: '2. Crop Damage Close-up',
+    hintTa: 'சாய்ந்த, உடைந்த அல்லது அழுகிய பயிர் கதிர்களை அருகில் காட்டவும்.',
+    hintEn: 'Focus closely on bent, snapped, or lodged crop stalks.',
   },
   {
     category: 'boundary',
-    ta: '3. வயல் எல்லை புகைப்படம் (Boundary)',
-    en: '3. Field-Boundary Photograph',
+    icon: Compass,
+    ta: '3. வயல் எல்லை புகைப்படம்',
+    en: '3. Field Boundary Photograph',
     hintTa: 'வரப்பு மற்றும் எல்லைக் கல் தெரியும்படி படம் எடுக்கவும்.',
-    hintEn: 'Show the field bund, boundary stone, or adjacent plot.',
+    hintEn: 'Show the earthen bund, boundary stone, or adjacent plot.',
   },
 ];
 
@@ -61,6 +71,8 @@ export const EvidencePage: React.FC = () => {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [slotError, setSlotError] = useState<Partial<Record<PhotoCategory, string>>>({});
   const [uploading, setUploading] = useState<Partial<Record<PhotoCategory, number>>>({});
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastItem | null>(null);
   const [gpsStatus, setGpsStatus] = useState<'idle' | 'fetching' | 'granted' | 'denied'>(
     activeReport?.latitude != null ? 'granted' : 'idle'
   );
@@ -109,6 +121,11 @@ export const EvidencePage: React.FC = () => {
             longitude: lng,
             location_source: 'device_gps',
           });
+          setToast({
+            id: String(Date.now()),
+            type: 'success',
+            message: t(lang, 'GPS இருப்பிடம் சேமிக்கப்பட்டது.', 'Field GPS coordinates captured.'),
+          });
         }
       },
       () => {
@@ -123,6 +140,11 @@ export const EvidencePage: React.FC = () => {
     const lat = parseFloat(manualLat);
     const lng = parseFloat(manualLng);
     if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setToast({
+        id: String(Date.now()),
+        type: 'error',
+        message: t(lang, 'சரியான அட்சரேகை / தீர்க்கரேகையை உள்ளிடவும்.', 'Enter valid GPS bounds.'),
+      });
       return;
     }
     if (activeReport) {
@@ -132,6 +154,11 @@ export const EvidencePage: React.FC = () => {
         location_source: 'manual_entry',
       });
       setGpsStatus('granted');
+      setToast({
+        id: String(Date.now()),
+        type: 'success',
+        message: t(lang, 'கைமுறை GPS ஆயத்தொலைவுகள் சேமிக்கப்பட்டன.', 'Manual coordinates saved.'),
+      });
     }
   };
 
@@ -141,8 +168,8 @@ export const EvidencePage: React.FC = () => {
       setCameraError(
         t(
           lang,
-          'இந்த உலாவியில் நேரடி கேமரா இல்லை. கோப்பு பதிவேற்றத்தைப் (Upload) பயன்படுத்தவும்.',
-          'Camera access is unavailable in this browser. Please use the Upload Photo button.'
+          'இந்த உலாவியில் நேரடி கேமரா இல்லை. பதிவேற்று (Upload) பொத்தானைப் பயன்படுத்தவும்.',
+          'Camera access is unavailable in this browser. Please use Upload.'
         )
       );
       return;
@@ -214,7 +241,7 @@ export const EvidencePage: React.FC = () => {
     }
 
     const report = activeReport || (await createNewReport());
-    setUploading((prev) => ({ ...prev, [category]: 35 }));
+    setUploading((prev) => ({ ...prev, [category]: 40 }));
     try {
       const capturedAt = file.lastModified
         ? new Date(file.lastModified).toISOString()
@@ -227,9 +254,14 @@ export const EvidencePage: React.FC = () => {
         captured_at: capturedAt,
       });
       setUploading((prev) => ({ ...prev, [category]: 100 }));
+      setToast({
+        id: String(Date.now()),
+        type: 'success',
+        message: t(lang, 'புகைப்பட ஆதாரம் பாதுகாப்பாகச் சேமிக்கப்பட்டது.', 'Photo evidence attached and hashed.'),
+      });
       setTimeout(() => {
         setUploading((prev) => ({ ...prev, [category]: undefined }));
-      }, 500);
+      }, 400);
     } catch (err) {
       setUploading((prev) => ({ ...prev, [category]: undefined }));
       setSlotError((prev) => ({
@@ -239,55 +271,112 @@ export const EvidencePage: React.FC = () => {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!activeReport || !deleteTargetId) return;
+    await deleteReportPhoto(activeReport.id, deleteTargetId);
+    setDeleteTargetId(null);
+    setToast({
+      id: String(Date.now()),
+      type: 'info',
+      message: t(lang, 'புகைப்படம் நீக்கப்பட்டது.', 'Photograph removed.'),
+    });
+  };
+
   const evidenceList = activeReport?.evidence || [];
+  const capturedCount = new Set(evidenceList.map((e) => e.category)).size;
 
   return (
-    <div className="min-h-screen bg-[#F7F8F3]">
+    <div className="min-h-screen bg-[#F6F7F1] pb-24 md:pb-12">
       <Navbar />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        title={t(lang, 'புகைப்படத்தை நீக்கவா?', 'Remove this photograph?')}
+        description={t(
+          lang,
+          'நீக்கிய பிறகு இந்தப் பகுதிக்குப் புதிய புகைப்படத்தை மீண்டும் எடுக்கலாம்.',
+          'You can recapture or upload a replacement photograph afterwards.'
+        )}
+        confirmLabel={t(lang, 'நீக்கு', 'Remove')}
+        cancelLabel={t(lang, 'ரத்து செய்', 'Cancel')}
+        destructive
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTargetId(null)}
+      />
+
+      <main className="page-fade mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <ReportFlowHeader />
 
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE4DC] bg-white p-5 shadow-soft">
+        {/* Header & Progress */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#E0E7DF] bg-white p-6 shadow-soft">
           <div>
-            <h1 className="text-xl font-extrabold text-[#174D35]">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[#28764B]">
+              {t(lang, `முன்னேற்றம்: ${capturedCount} / 3 கோணங்கள்`, `Step Progress: ${capturedCount} of 3 Angles Captured`)}
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold text-[#103D2B]">
               {t(lang, 'வயல் புகைப்பட ஆதாரங்கள்', 'Field Evidence Collection')}
             </h1>
-            <p className="mt-1 text-xs text-[#788078]">
+            <p className="mt-1 text-xs text-[#7D857E]">
               {t(
                 lang,
-                '3 வகை புகைப்படங்களை எடுத்து GPS இருப்பிடத்துடன் பாதுகாப்பாகச் சேமிக்கவும்.',
-                'Capture or upload all 3 recommended field angles with original timestamps and optional GPS coordinates.'
+                '3 வகை புகைப்படங்களை எடுத்து நேரம் மற்றும் GPS இருப்பிடத்துடன் பாதுகாப்பாகச் சேமிக்கவும்.',
+                'Capture or upload all 3 required angles with preserved timestamps, SHA-256 hashes, and GPS.'
               )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/evidence-check')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#174D35] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#216B45]"
-          >
-            {t(lang, 'அடுத்து: முழுமை சரிபார்ப்பு', 'Next: Check Completeness')}
-            <ArrowRight className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-3">
+            <div className="hidden items-center gap-1.5 sm:flex">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className={`h-2.5 w-8 rounded-full transition ${
+                    i < capturedCount ? 'bg-[#28764B]' : 'bg-[#E8F0E7]'
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/evidence-check')}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#174D35] px-5 py-3 text-sm font-bold text-white shadow-soft transition hover:bg-[#103D2B]"
+            >
+              {t(lang, 'அடுத்து: முழுமை சரிபார்ப்பு', 'Next: Check Completeness')}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* GPS Location Section */}
-        <div className="mb-6 rounded-2xl border border-[#DCE4DC] bg-white p-5 shadow-soft">
+        {/* GPS Location Card */}
+        <div className="mb-6 rounded-2xl border border-[#E0E7DF] bg-white p-5 shadow-soft">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F0E7] text-[#174D35]">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                  activeReport?.latitude != null
+                    ? 'bg-[#E8F0E7] text-[#28764B]'
+                    : 'bg-[#FEF9EC] text-[#8A6112]'
+                }`}
+              >
                 <MapPin className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-[#174D35]">
-                  {t(lang, 'வயல் இருப்பிடம் (GPS)', 'Field Location (GPS)')}
-                </h2>
-                <p className="text-xs text-[#788078]">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-extrabold text-[#103D2B]">
+                    {t(lang, 'வயல் இருப்பிடம் (GPS)', 'Field Location (GPS)')}
+                  </h2>
+                  {activeReport?.latitude != null && (
+                    <span className="rounded-full bg-[#E8F0E7] px-2 py-0.5 text-[10px] font-bold text-[#174D35]">
+                      {t(lang, 'பதிவு செய்யப்பட்டது', 'Recorded')}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-[#7D857E]">
                   {activeReport?.latitude != null && activeReport?.longitude != null
                     ? `${Number(activeReport.latitude).toFixed(5)}, ${Number(activeReport.longitude).toFixed(5)} (${activeReport.location_source || 'recorded'})`
                     : t(
                         lang,
                         'GPS அனுமதி இல்லையெனில் அட்சரேகை/தீர்க்கரேகையை கைமுறையாக உள்ளிடலாம்.',
-                        'Request device GPS or enter coordinates manually if permission is unavailable.'
+                        'Capture device GPS or enter coordinates manually if browser permission is denied.'
                       )}
                 </p>
               </div>
@@ -295,9 +384,9 @@ export const EvidencePage: React.FC = () => {
             <button
               type="button"
               onClick={requestGps}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] px-3.5 py-2 text-xs font-bold text-[#174D35] hover:bg-[#E8F0E7]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE4DC] bg-[#F6F7F1] px-4 py-2.5 text-xs font-bold text-[#174D35] transition hover:bg-[#E8F0E7]"
             >
-              <MapPin className="h-3.5 w-3.5" />
+              <MapPin className="h-3.5 w-3.5 text-[#28764B]" />
               {gpsStatus === 'fetching'
                 ? t(lang, 'இருப்பிடம் எடுக்கிறது...', 'Locating...')
                 : t(lang, 'GPS இருப்பிடம் பெறுக', 'Capture GPS')}
@@ -305,9 +394,12 @@ export const EvidencePage: React.FC = () => {
           </div>
 
           {(gpsStatus === 'denied' || activeReport?.latitude == null) && (
-            <form onSubmit={handleSaveManualGps} className="mt-4 flex flex-wrap items-end gap-3 border-t border-[#ECEFE9] pt-4">
+            <form
+              onSubmit={handleSaveManualGps}
+              className="mt-4 flex flex-wrap items-end gap-3 border-t border-[#EEF2ED] pt-4"
+            >
               <div>
-                <label className="block text-[11px] font-semibold text-[#788078]">
+                <label className="block text-[11px] font-bold text-[#7D857E]">
                   {t(lang, 'அட்சரேகை (Latitude)', 'Latitude')}
                 </label>
                 <input
@@ -316,11 +408,11 @@ export const EvidencePage: React.FC = () => {
                   value={manualLat}
                   onChange={(e) => setManualLat(e.target.value)}
                   placeholder="10.8819"
-                  className="mt-1 w-36 rounded-lg border border-[#DCE4DC] bg-[#F7F8F3] px-3 py-1.5 text-xs"
+                  className="mt-1 w-36 rounded-xl border border-[#DCE4DC] bg-[#F6F7F1] px-3 py-2 text-xs font-semibold"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#788078]">
+                <label className="block text-[11px] font-bold text-[#7D857E]">
                   {t(lang, 'தீர்க்கரேகை (Longitude)', 'Longitude')}
                 </label>
                 <input
@@ -329,12 +421,12 @@ export const EvidencePage: React.FC = () => {
                   value={manualLng}
                   onChange={(e) => setManualLng(e.target.value)}
                   placeholder="79.1046"
-                  className="mt-1 w-36 rounded-lg border border-[#DCE4DC] bg-[#F7F8F3] px-3 py-1.5 text-xs"
+                  className="mt-1 w-36 rounded-xl border border-[#DCE4DC] bg-[#F6F7F1] px-3 py-2 text-xs font-semibold"
                 />
               </div>
               <button
                 type="submit"
-                className="rounded-lg bg-[#216B45] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#174D35]"
+                className="rounded-xl bg-[#28764B] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174D35]"
               >
                 {t(lang, 'கைமுறை GPS சேமி', 'Save Manual Coordinates')}
               </button>
@@ -342,29 +434,29 @@ export const EvidencePage: React.FC = () => {
           )}
         </div>
 
-        {/* Live Camera Modal */}
+        {/* Live Camera Panel */}
         {cameraCategory && (
-          <div className="mb-6 rounded-2xl border-2 border-[#174D35] bg-white p-4 shadow-card">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold text-[#174D35]">
+          <div className="mb-6 rounded-3xl border-2 border-[#174D35] bg-white p-5 shadow-elevated">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-extrabold text-[#174D35]">
                 Camera: {cameraCategory.toUpperCase()}
               </span>
               <button
                 type="button"
                 onClick={stopCamera}
-                className="rounded-lg border border-[#DCE4DC] px-3 py-1 text-xs font-semibold"
+                className="rounded-xl border border-[#DCE4DC] px-3 py-1.5 text-xs font-bold"
               >
                 {t(lang, 'மூடு', 'Close')}
               </button>
             </div>
-            <video ref={videoRef} className="max-h-72 w-full rounded-xl bg-black object-cover" muted playsInline />
-            <div className="mt-3 flex justify-center">
+            <video ref={videoRef} className="max-h-80 w-full rounded-2xl bg-black object-cover" muted playsInline />
+            <div className="mt-4 flex justify-center">
               <button
                 type="button"
                 onClick={handleCaptureFrame}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#174D35] px-6 py-2.5 text-sm font-bold text-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#174D35] px-6 py-3 text-sm font-bold text-white shadow-soft"
               >
-                <Camera className="h-4 w-4" />
+                <Camera className="h-4 w-4 text-[#D9A441]" />
                 {t(lang, 'படம் எடு', 'Take Snapshot')}
               </button>
             </div>
@@ -372,55 +464,84 @@ export const EvidencePage: React.FC = () => {
         )}
 
         {cameraError && (
-          <div className="mb-6 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#D9A441]/45 bg-[#FEF9EC] p-3.5 text-xs font-semibold text-[#7A540E]">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             {cameraError}
           </div>
         )}
 
-        {/* 3 Photo Categories */}
+        {/* 3 Evidence Cards */}
         <div className="grid gap-5 md:grid-cols-3">
           {PHOTO_CATEGORIES.map((slot) => {
+            const SlotIcon = slot.icon;
             const existing = evidenceList.find((e) => e.category === slot.category);
             const progress = uploading[slot.category];
             const err = slotError[slot.category];
+            const gpsReady =
+              existing?.latitude != null ||
+              (activeReport?.latitude != null && activeReport?.longitude != null);
 
             return (
               <div
                 key={slot.category}
-                className="flex flex-col justify-between rounded-2xl border border-[#DCE4DC] bg-white p-5 shadow-soft"
+                className="flex flex-col justify-between rounded-3xl border border-[#E0E7DF] bg-white p-5 shadow-soft transition hover:border-[#6B9D70]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-extrabold text-[#174D35]">
-                      {t(lang, slot.ta, slot.en)}
-                    </h3>
-                    {existing && <CheckCircle2 className="h-5 w-5 shrink-0 text-[#3D9460]" />}
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          existing ? 'bg-[#174D35] text-white' : 'bg-[#E8F0E7] text-[#174D35]'
+                        }`}
+                      >
+                        <SlotIcon className="h-4 w-4" />
+                      </div>
+                      <h3 className="text-sm font-extrabold text-[#103D2B]">
+                        {t(lang, slot.ta, slot.en)}
+                      </h3>
+                    </div>
+                    {existing && <CheckCircle2 className="h-5 w-5 shrink-0 text-[#28764B]" />}
                   </div>
-                  <p className="mt-1 text-xs text-[#788078]">{t(lang, slot.hintTa, slot.hintEn)}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#7D857E]">
+                    {t(lang, slot.hintTa, slot.hintEn)}
+                  </p>
 
                   {existing ? (
-                    <div className="mt-4 overflow-hidden rounded-xl border border-[#DCE4DC] bg-[#F7F8F3]">
+                    <div className="mt-4 overflow-hidden rounded-2xl border border-[#E0E7DF] bg-[#F6F7F1]">
                       <img
                         src={existing.local_preview_url || existing.file_url}
                         alt={slot.en}
-                        className="h-44 w-full object-cover"
+                        className="h-48 w-full object-cover"
                       />
-                      <div className="space-y-1 p-3 text-[11px] text-[#525A52]">
-                        <p>
-                          <strong>{t(lang, 'நேரம்:', 'Captured:')}</strong>{' '}
-                          {new Date(existing.captured_at).toLocaleString()}
-                        </p>
+                      <div className="space-y-1.5 p-3 text-[11px] text-[#525A52]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#103D2B]">
+                            {new Date(existing.captured_at).toLocaleString()}
+                          </span>
+                          <span
+                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              gpsReady
+                                ? 'bg-[#E8F0E7] text-[#174D35]'
+                                : 'bg-[#FEF9EC] text-[#8A6112]'
+                            }`}
+                          >
+                            {gpsReady ? 'GPS OK' : 'No GPS'}
+                          </span>
+                        </div>
                         {existing.sha256_hash && (
-                          <p className="truncate font-mono text-[10px]">
-                            SHA-256: {existing.sha256_hash.slice(0, 18)}...
+                          <p className="flex items-center gap-1 truncate font-mono text-[10px] text-[#7D857E]">
+                            <ShieldCheck className="h-3 w-3 shrink-0 text-[#28764B]" />
+                            SHA-256: {existing.sha256_hash.slice(0, 16)}...
                           </p>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-4 flex h-44 items-center justify-center rounded-xl border border-dashed border-[#CBD5CB] bg-[#F7F8F3] text-center text-xs text-[#788078]">
-                      {t(lang, 'புகைப்படம் இன்னும் சேர்க்கப்படவில்லை', 'No photo captured yet')}
+                    <div className="mt-4 flex h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-[#CBD5CB] bg-[#F6F7F1] p-4 text-center">
+                      <SlotIcon className="h-8 w-8 text-[#6B9D70]" />
+                      <p className="mt-2 text-xs font-semibold text-[#7D857E]">
+                        {t(lang, 'புகைப்படம் இன்னும் சேர்க்கப்படவில்லை', 'No photo attached yet')}
+                      </p>
                     </div>
                   )}
 
@@ -428,16 +549,18 @@ export const EvidencePage: React.FC = () => {
                     <div className="mt-3">
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E8F0E7]">
                         <div
-                          className="h-full bg-[#216B45] transition-all"
+                          className="h-full bg-[#28764B] transition-all"
                           style={{ width: `${progress}%` }}
                         />
                       </div>
-                      <p className="mt-1 text-[11px] text-[#216B45]">Uploading {progress}%...</p>
+                      <p className="mt-1 text-[11px] font-bold text-[#28764B]">
+                        Uploading {progress}%...
+                      </p>
                     </div>
                   )}
 
                   {err && (
-                    <p className="mt-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
+                    <p className="mt-2 rounded-xl border border-[#C74B4B]/30 bg-[#C74B4B]/10 px-3 py-1.5 text-xs font-semibold text-[#9D2E2E]">
                       {err}
                     </p>
                   )}
@@ -447,13 +570,13 @@ export const EvidencePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => startCamera(slot.category)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#174D35] px-3 py-2 text-xs font-bold text-white hover:bg-[#216B45]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#174D35] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-[#103D2B]"
                   >
                     {existing ? <RefreshCw className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
-                    {existing ? t(lang, 'மீண்டும் எடு', 'Retake') : t(lang, 'கேமரா', 'Camera')}
+                    {existing ? t(lang, 'மீண்டும் எடு', 'Retake') : t(lang, 'கேமரா', 'Capture')}
                   </button>
 
-                  <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] px-3 py-2 text-xs font-bold text-[#174D35] hover:bg-[#E8F0E7]">
+                  <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#DCE4DC] bg-[#F6F7F1] px-3 py-2.5 text-xs font-bold text-[#174D35] transition hover:bg-[#E8F0E7]">
                     <Upload className="h-3.5 w-3.5" />
                     {t(lang, 'பதிவேற்று', 'Upload')}
                     <input
@@ -471,11 +594,11 @@ export const EvidencePage: React.FC = () => {
                   {existing && activeReport && !existing.pending_upload && (
                     <button
                       type="button"
-                      onClick={() => deleteReportPhoto(activeReport.id, existing.id)}
-                      className="inline-flex items-center justify-center rounded-xl border border-red-200 px-2.5 py-2 text-red-700 hover:bg-red-50"
+                      onClick={() => setDeleteTargetId(existing.id)}
+                      className="inline-flex items-center justify-center rounded-xl border border-[#C74B4B]/30 px-3 py-2.5 text-[#C74B4B] transition hover:bg-[#C74B4B]/10"
                       title={t(lang, 'நீக்கு', 'Delete')}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>

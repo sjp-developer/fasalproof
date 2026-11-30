@@ -1,18 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, HelpCircle, Mic, PhoneCall, ShieldCheck } from 'lucide-react';
+import {
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  Mic,
+  PhoneCall,
+  ShieldCheck,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import { Navbar } from '../components/Navbar';
 
 export const HelpPage: React.FC = () => {
   const { lang } = useApp();
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   const faqs = [
     {
       qTa: 'தமிழில் எப்படிப் பேச வேண்டும்?',
       qEn: 'How should I speak in Tamil?',
-      aTa: 'நீங்கள் இயல்பாகப் பேசலாம்: “நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு”. எண்கள் மற்றும் Tanglish சொற்களையும் FasalProof புரிந்துகொள்ளும்.',
+      aTa: 'நீங்கள் இயல்பாகப் பேசலாம்: “நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு”. தமிழ் எண்கள், Tanglish சொற்கள் மற்றும் 38 மாவட்ட ஊர்களையும் FasalProof புரிந்துகொள்ளும்.',
       aEn: 'Speak naturally in Tamil, Tanglish, or English—for example: "Yesterday night heavy rain, 2 acres paddy damaged." You can also type or tap quick suggestions.',
     },
     {
@@ -36,69 +45,120 @@ export const HelpPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F8F3]">
+    <div className="min-h-screen bg-[#F6F7F1] pb-24 md:pb-12">
       <Navbar />
-      <main className="mx-auto max-w-4xl px-4 py-8">
-        <div className="rounded-2xl border border-[#DCE4DC] bg-white p-6 shadow-soft sm:p-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E8F0E7] text-[#174D35]">
-              <HelpCircle className="h-6 w-6" />
+      <main className="page-fade mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <div className="rounded-3xl border border-[#E0E7DF] bg-white p-6 shadow-card sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EEF2ED] pb-5">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F0E7] text-[#174D35]">
+                <HelpCircle className="h-6 w-6" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-extrabold text-[#103D2B]">
+                  {t(lang, 'உதவி & விவசாயி வழிகாட்டி', 'Help & Farmer Support')}
+                </h1>
+                <p className="text-xs text-[#7D857E]">
+                  {t(
+                    lang,
+                    'குரல் பதிவு, புகைப்பட ஆதாரம் மற்றும் 14447 அறிக்கை வழிகாட்டுதல்',
+                    'Guidance for voice capture, evidence collection, and 14447 reporting'
+                  )}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-2xl font-extrabold text-[#174D35]">
-                {t(lang, 'உதவி & வழிகாட்டுதல்', 'Help & Farmer Support')}
-              </h1>
-              <p className="text-xs text-[#788078]">
-                {t(lang, 'பயிர் இழப்பு ஆதாரப் பதிவு குறித்த பொதுவான கேள்விகள்', 'Guides for voice capture, evidence photos, and 14447 reporting')}
-              </p>
-            </div>
+            <a
+              href="tel:14447"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#174D35] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#103D2B]"
+            >
+              <PhoneCall className="h-4 w-4 text-[#D9A441]" />
+              Call PMFBY 14447
+            </a>
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] p-4">
-              <PhoneCall className="h-5 w-5 text-[#174D35]" />
-              <p className="mt-2 text-sm font-bold text-[#174D35]">PMFBY Helpline: 14447</p>
-              <p className="mt-1 text-xs text-[#525A52]">
-                {t(lang, 'பயிர் இழப்பு ஏற்பட்ட 72 மணி நேரத்திற்குள் அழைக்கவும்.', 'Call toll-free within 72 hours of localized crop loss.')}
-              </p>
-            </div>
-            <div className="rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] p-4">
+            <div className="rounded-2xl border border-[#E4EAE3] bg-[#F6F7F1] p-5">
               <Mic className="h-5 w-5 text-[#174D35]" />
-              <p className="mt-2 text-sm font-bold text-[#174D35]">{t(lang, 'குரல் அல்லது தட்டச்சு', 'Voice or Type')}</p>
-              <p className="mt-1 text-xs text-[#525A52]">
-                {t(lang, 'குரல் வேலை செய்யாத உலாவியில் தட்டச்சு வசதி எப்போதும் உண்டு.', 'Manual input is always available when browser speech is unsupported.')}
+              <p className="mt-3 text-sm font-extrabold text-[#103D2B]">
+                {t(lang, 'குரல் வழிகாட்டுதல்', 'Voice Usage Guide')}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#525A52]">
+                {t(
+                  lang,
+                  'பேச மைக்ரோஃபோனைத் தட்டி, முடிந்ததும் சிவப்பு பொத்தானைத் தட்டவும். எப்போதும் தட்டச்சு வசதியும் உண்டு.',
+                  'Tap mic to speak in Tamil or Tanglish, tap Stop when finished. Typing & quick-tap chips are always available.'
+                )}
               </p>
             </div>
-            <div className="rounded-xl border border-[#DCE4DC] bg-[#F7F8F3] p-4">
+            <div className="rounded-2xl border border-[#E4EAE3] bg-[#F6F7F1] p-5">
               <Camera className="h-5 w-5 text-[#174D35]" />
-              <p className="mt-2 text-sm font-bold text-[#174D35]">{t(lang, 'பாதுகாப்பான ஆதாரம்', 'Tamper-Evident Photos')}</p>
-              <p className="mt-1 text-xs text-[#525A52]">
-                {t(lang, 'ஒவ்வொரு புகைப்படமும் நேரம் மற்றும் SHA-256 உடன் சேமிக்கப்படும்.', 'Each photo retains capture time and a SHA-256 integrity hash.')}
+              <p className="mt-3 text-sm font-extrabold text-[#103D2B]">
+                {t(lang, 'புகைப்பட வழிகாட்டி', 'Evidence Collection')}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#525A52]">
+                {t(
+                  lang,
+                  'பகல் வெளிச்சத்தில் முழு வயல், அருகில் சேதம் மற்றும் வரப்பு எல்லை ஆகிய 3 கோணங்களை எடுக்கவும்.',
+                  'Take clear daylight shots of Wide field, Close-up crop damage, and Field boundary with GPS.'
+                )}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E4EAE3] bg-[#F6F7F1] p-5">
+              <PhoneCall className="h-5 w-5 text-[#174D35]" />
+              <p className="mt-3 text-sm font-extrabold text-[#103D2B]">
+                {t(lang, '72-மணி நேர அறிக்கை', 'Crop-Loss Reporting')}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#525A52]">
+                {t(
+                  lang,
+                  'பயிர் இழப்பு ஏற்பட்ட 72 மணி நேரத்திற்குள் 14447 அழைத்து உங்கள் PDF விவரங்களைப் பகிரவும்.',
+                  'Report within 72 hours via toll-free 14447 or Crop Insurance App and record your ticket in Proof Timeline.'
+                )}
               </p>
             </div>
           </div>
 
-          <div className="mt-7 space-y-3">
-            {faqs.map((item, i) => (
-              <div key={i} className="rounded-xl border border-[#DCE4DC] bg-[#F7F8F3]/60 p-4">
-                <h2 className="text-sm font-bold text-[#174D35]">
-                  {t(lang, item.qTa, item.qEn)}
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#525A52]">
-                  {t(lang, item.aTa, item.aEn)}
-                </p>
-              </div>
-            ))}
+          <h2 className="mt-8 mb-3 text-sm font-extrabold uppercase tracking-wider text-[#28764B]">
+            {t(lang, 'அடிக்கடி கேட்கப்படும் கேள்விகள்', 'Frequently Asked Questions')}
+          </h2>
+          <div className="space-y-2.5">
+            {faqs.map((item, i) => {
+              const open = openIdx === i;
+              return (
+                <div
+                  key={i}
+                  className="overflow-hidden rounded-2xl border border-[#E0E7DF] bg-[#F6F7F1]/70"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenIdx(open ? null : i)}
+                    className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-sm font-extrabold text-[#103D2B]"
+                  >
+                    <span>{t(lang, item.qTa, item.qEn)}</span>
+                    {open ? (
+                      <ChevronUp className="h-4 w-4 shrink-0 text-[#28764B]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[#7D857E]" />
+                    )}
+                  </button>
+                  {open && (
+                    <div className="border-t border-[#E4EAE3] bg-white px-5 py-4 text-xs leading-relaxed text-[#525A52]">
+                      {t(lang, item.aTa, item.aEn)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          <div className="mt-6 flex items-center justify-between rounded-xl border border-[#DCE4DC] bg-[#E8F0E7]/60 p-4 text-xs">
-            <span className="inline-flex items-center gap-2 font-semibold text-[#174D35]">
-              <ShieldCheck className="h-4 w-4" />
-              {t(lang, 'அறிக்கைத் தொடக்கத்திற்குத் தயாரா?', 'Ready to document a crop loss?')}
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#6B9D70]/35 bg-[#E8F0E7] p-4 text-xs">
+            <span className="inline-flex items-center gap-2 font-bold text-[#174D35]">
+              <ShieldCheck className="h-4 w-4 text-[#28764B]" />
+              {t(lang, 'புதிய பயிர் இழப்பைப் பதிவு செய்யத் தயாரா?', 'Ready to document a crop loss?')}
             </span>
             <Link
               to="/new-report"
-              className="rounded-xl bg-[#174D35] px-4 py-2 font-bold text-white hover:bg-[#216B45]"
+              className="rounded-xl bg-[#174D35] px-4 py-2 font-bold text-white transition hover:bg-[#103D2B]"
             >
               {t(lang, 'தொடங்குக', 'Start Report')}
             </Link>
