@@ -184,9 +184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const uid = userIdRef.current;
     const scoped = uid ? q.filter((m) => !m.userId || m.userId === uid) : q;
     setPendingCount(scoped.length);
-    if (scoped.some((m) => Boolean(m.lastError))) {
-      setGlobalSyncStatus('sync_failed');
-    } else if (scoped.length > 0) {
+    if (scoped.length > 0) {
       setGlobalSyncStatus(isOfflineRef.current ? 'saved_offline' : 'pending_sync');
     } else {
       setGlobalSyncStatus(isOfflineRef.current ? 'saved_offline' : 'synced');
@@ -448,6 +446,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (savedReportId && !cancelled) {
           await selectReport(savedReportId);
         }
+        if (!cancelled && !isOfflineRef.current) {
+          await syncPendingQueue();
+        }
       } catch (err) {
         if (cancelled) return;
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
@@ -465,7 +466,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       cancelled = true;
     };
-  }, [clearSessionState, refreshReports, selectReport]);
+  }, [clearSessionState, refreshReports, selectReport, syncPendingQueue]);
 
   useEffect(() => {
     const onOnline = () => {

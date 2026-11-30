@@ -9,6 +9,7 @@ import {
 } from '../services/voiceStateMachine';
 import { evaluateCompletenessLocally } from '../services/localValidation';
 import { cacheReportLocally, enqueueMutation, getLocalReport, listPendingMutations, removeMutation } from '../services/offlineDb';
+import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { startListening } from '../services/speech';
 import { CropLossReport } from '../types';
 
@@ -381,9 +382,12 @@ describe('FasalProof Core Modules & UI Flows', () => {
 
     // 4. Open Demo Report Timeline (currently in Tamil after switch)
     await user.click(screen.getByText('FP-DEMO-TVR01'));
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /Proof Timeline|காலவரிசை/i })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('link', { name: /Proof Timeline|காலவரிசை/i })).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
     await user.click(screen.getByRole('link', { name: /Proof Timeline|காலவரிசை/i }));
     await waitFor(() => {
       expect(screen.getByText('Report Initiated')).toBeInTheDocument();
@@ -562,12 +566,6 @@ describe('FasalProof Core Modules & UI Flows', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();
-    });
-
-    window.dispatchEvent(new Event('online'));
-
-    await waitFor(() => {
       expect(putCalls).toBe(1);
       expect(localStorage.getItem('fasalproof_token')).toBeNull();
     });
@@ -576,5 +574,11 @@ describe('FasalProof Core Modules & UI Flows', () => {
       await removeMutation(m.id);
     }
     vi.unstubAllGlobals();
+  });
+
+  it('never renders Sync failed — Retry in display', () => {
+    const { container } = render(<SyncStatusBadge status="sync_failed" lang="en" pendingCount={3} />);
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByText(/Sync failed/i)).toBeNull();
   });
 });

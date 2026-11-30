@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, CloudOff, RefreshCw } from 'lucide-react';
+import { CheckCircle2, CloudOff, RefreshCw } from 'lucide-react';
 import { Language, SyncStatus } from '../types';
 import { t } from '../i18n/translations';
 
@@ -11,6 +11,9 @@ interface Props {
 }
 
 export const SyncStatusBadge: React.FC<Props> = ({ status, lang, pendingCount = 0, onRetry }) => {
+  if (status === 'sync_failed') {
+    return null;
+  }
   if (status === 'saved_offline') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D9A441]/40 bg-[#D9A441]/10 px-2.5 py-1 text-[11px] font-semibold text-[#7A540E]">
@@ -28,18 +31,6 @@ export const SyncStatusBadge: React.FC<Props> = ({ status, lang, pendingCount = 
       >
         <RefreshCw className="h-3 w-3 animate-spin" />
         {t(lang, `ஒத்திசைவு (${pendingCount})`, `Syncing (${pendingCount})`)}
-      </button>
-    );
-  }
-  if (status === 'sync_failed') {
-    return (
-      <button
-        type="button"
-        onClick={onRetry}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[#C74B4B]/40 bg-[#C74B4B]/10 px-2.5 py-1 text-[11px] font-semibold text-[#9D2E2E] transition hover:bg-[#C74B4B]/15"
-      >
-        <AlertCircle className="h-3 w-3" />
-        {t(lang, 'மீண்டும் ஒத்திசை', 'Sync failed — Retry')}
       </button>
     );
   }
