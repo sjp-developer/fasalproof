@@ -52,7 +52,7 @@ const TAMIL_NUMBERS: Record<string, number> = {
 };
 
 const CROP_MATCHERS: Record<string, string[]> = {
-  paddy: ['paddy', 'rice', 'nel', 'nellu', 'நெல்', 'நெல்லு', 'சம்பா', 'குறுவை'],
+  paddy: ['paddy', 'rice', 'nel', 'nellu', 'நெல்', 'நெல்லு', 'சம்பா', 'குறுவை', 'பேடி', 'ரைஸ்'],
   sugarcane: ['sugarcane', 'cane', 'karumbu', 'கரும்பு'],
   banana: ['banana', 'plantain', 'vazhai', 'vaazhai', 'வாழை'],
   cotton: ['cotton', 'paruthi', 'பருத்தி'],
@@ -65,8 +65,8 @@ const CROP_MATCHERS: Record<string, string[]> = {
 };
 
 const DAMAGE_MATCHERS: Record<string, string[]> = {
-  heavy_rain: ['heavy rain', 'rain', 'rainfall', 'mazhai', 'malai', 'மழை', 'கனமழை'],
-  flood: ['flood', 'waterlogging', 'submerged', 'vellam', 'வெள்ளம்', 'நீர்'],
+  heavy_rain: ['heavy rain', 'rain', 'rainfall', 'mazhai', 'malai', 'மழை', 'கனமழை', 'ரெயின்', 'ஹெவி ரெயின்'],
+  flood: ['flood', 'waterlogging', 'submerged', 'vellam', 'வெள்ளம்', 'நீர்', 'ஃபிளட்'],
   cyclone: ['cyclone', 'storm', 'puyal', 'புயல்'],
   hailstorm: ['hail', 'hailstorm', 'aalankatti', 'ஆலங்கட்டி'],
   drought: ['drought', 'dry', 'varatchi', 'வறட்சி'],
@@ -183,10 +183,10 @@ export function detectVoiceIntent(
   if (['repeat', 'again', 'திரும்ப', 'மறுபடியும்', 'புரியல'].some((w) => lower.includes(w)))
     return 'repeat';
   if (['back', 'previous', 'பின்னால்', 'முந்தைய'].some((w) => lower.includes(w))) return 'back';
-  if (['no', 'wrong', 'இல்லை', 'இல்ல', 'தவறு', 'மாற்று'].some((w) => lower.includes(w)))
+  if (['no', 'wrong', 'இல்லை', 'இல்ல', 'தவறு', 'மாற்று', 'நோ'].some((w) => lower.includes(w)))
     return 'deny';
   if (
-    ['yes', 'yeah', 'correct', 'ok', 'okay', 'ஆமா', 'ஆமாம்', 'சரி'].some(
+    ['yes', 'yeah', 'correct', 'ok', 'okay', 'ஆமா', 'ஆமாம்', 'சரி', 'எஸ்', 'ஓகே', 'கரெக்ட்'].some(
       (w) => lower === w || lower.startsWith(`${w} `) || lower.includes(w)
     )
   ) {
@@ -219,8 +219,8 @@ export function parseUtteranceLocally(
   }
 
   // Acres
-  const numMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:acre|acres|ac|ஏக்கர்|ekkar|cent|cents|சென்ட்)?/);
-  const hasAreaUnit = /(?:acre|acres|ஏக்கர்|ekkar|cent|cents|சென்ட்)/.test(lower);
+  const numMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:acre|acres|ac|ஏக்கர்|ஏக்கர்ஸ்|எகர்|ekkar|cent|cents|சென்ட்)?/);
+  const hasAreaUnit = /(?:acre|acres|ஏக்கர்|ஏக்கர்ஸ்|எகர்|ekkar|cent|cents|சென்ட்)/.test(lower);
   if (hasAreaUnit || expectedField === 'acres') {
     if (numMatch) {
       let val = parseFloat(numMatch[1]);
@@ -263,7 +263,7 @@ export function parseUtteranceLocally(
   }
 
   // Time
-  if (['night', 'இரவு', 'ராத்திரி', 'rathiri'].some((w) => lower.includes(w))) {
+  if (['night', 'இரவு', 'ராத்திரி', 'rathiri', 'நைட்'].some((w) => lower.includes(w))) {
     extracted.incident_time = 'Night (approx. 10:00 PM)';
   } else if (['morning', 'காலை', 'kaalai'].some((w) => lower.includes(w))) {
     extracted.incident_time = 'Morning (approx. 7:00 AM)';

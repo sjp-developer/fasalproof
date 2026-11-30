@@ -24,7 +24,7 @@ class NullAIEnhancer:
 
 
 CROP_KEYWORDS: Dict[str, tuple[str, ...]] = {
-    "paddy": ("paddy", "rice", "nel", "nellu", "நெல்", "நெல்லு", "சம்பா", "குறுவை"),
+    "paddy": ("paddy", "rice", "nel", "nellu", "நெல்", "நெல்லு", "சம்பா", "குறுவை", "பேடி", "ரைஸ்"),
     "sugarcane": ("sugarcane", "cane", "karumbu", "கரும்பு"),
     "banana": ("banana", "plantain", "vazhai", "vaazhai", "வாழை"),
     "cotton": ("cotton", "paruthi", "பருத்தி"),
@@ -37,8 +37,8 @@ CROP_KEYWORDS: Dict[str, tuple[str, ...]] = {
 }
 
 DAMAGE_KEYWORDS: Dict[str, tuple[str, ...]] = {
-    "heavy_rain": ("heavy rain", "rain", "rainfall", "mazhai", "malai", "மழை", "கனமழை", "தொடர் மழை"),
-    "flood": ("flood", "waterlogging", "submerged", "vellam", "தண்ணீர்", "வெள்ளம்", "நீர் மூழ்கியது"),
+    "heavy_rain": ("heavy rain", "rain", "rainfall", "mazhai", "malai", "மழை", "கனமழை", "தொடர் மழை", "ரெயின்", "ஹெவி ரெயின்"),
+    "flood": ("flood", "waterlogging", "submerged", "vellam", "தண்ணீர்", "வெள்ளம்", "நீர் மூழ்கியது", "ஃபிளட்"),
     "cyclone": ("cyclone", "storm", "puyal", "புயல்"),
     "hailstorm": ("hail", "hailstorm", "aalankatti", "ஆலங்கட்டி"),
     "drought": ("drought", "dry", "varatchi", "வறட்சி"),
@@ -146,9 +146,9 @@ def detect_intent(text: str) -> str:
         return "repeat"
     if any(w in lower for w in ("back", "previous", "பின்னால்", "முந்தைய")):
         return "back"
-    if any(w in lower for w in ("no", "wrong", "incorrect", "இல்லை", "இல்ல", "தவறு", "மாற்று")):
+    if any(w in lower for w in ("no", "wrong", "incorrect", "இல்லை", "இல்ல", "தவறு", "மாற்று", "நோ")):
         return "deny"
-    if any(w in lower for w in ("yes", "yeah", "correct", "ok", "okay", "ஆமா", "ஆமாம்", "சரி", "உண்மை")):
+    if any(w in lower for w in ("yes", "yeah", "correct", "ok", "okay", "ஆமா", "ஆமாம்", "சரி", "உண்மை", "எஸ்", "ஓகே", "கரெக்ட்")):
         return "confirm"
     return "inform"
 
@@ -175,10 +175,10 @@ def parse_crop_loss_utterance(text: str, reference_now: Optional[datetime] = Non
 
     # 3. Acreage (numeric or Tamil words)
     acre_num_match = re.search(
-        r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ac|ஏக்கர்|ekkar|cent|cents|சென்ட்)?",
+        r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ac|ஏக்கர்|ஏக்கர்ஸ்|எகர்|ekkar|cent|cents|சென்ட்)?",
         lower,
     )
-    if re.search(r"(?:acre|acres|ஏக்கர்|ekkar|cent|cents|சென்ட்)", lower):
+    if re.search(r"(?:acre|acres|ஏக்கர்|ஏக்கர்ஸ்|எகர்|ekkar|cent|cents|சென்ட்)", lower):
         if acre_num_match:
             val = float(acre_num_match.group(1))
             if "cent" in lower or "சென்ட்" in lower:
@@ -214,7 +214,7 @@ def parse_crop_loss_utterance(text: str, reference_now: Optional[datetime] = Non
                 extracted["incident_date"] = f"{y:04d}-{m:02d}-{d:02d}"
 
     # 5. Incident Time
-    if any(w in lower for w in ("night", "இரவு", "ராத்திரி", "rathiri")):
+    if any(w in lower for w in ("night", "இரவு", "ராத்திரி", "rathiri", "நைட்")):
         extracted["incident_time"] = "Night (approx. 10:00 PM)"
     elif any(w in lower for w in ("morning", "காலை", "kaalai")):
         extracted["incident_time"] = "Morning (approx. 7:00 AM)"

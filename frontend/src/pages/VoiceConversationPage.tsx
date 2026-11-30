@@ -21,6 +21,7 @@ import {
   startListening,
   startMicLevelMonitor,
   stopSpeaking,
+  subscribeVoicesChanged,
 } from '../services/speech';
 import {
   advanceConversation,
@@ -60,7 +61,8 @@ export const VoiceConversationPage: React.FC = () => {
   const [interimText, setInterimText] = useState('');
   const [manualText, setManualText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [speechCaps] = useState(() => detectSpeechCapabilities());
+  const [ttsModeLabel, setTtsModeLabel] = useState<string | null>(null);
+  const [speechCaps, setSpeechCaps] = useState(() => detectSpeechCapabilities());
 
   const stopListeningRef = useRef<(() => void) | null>(null);
   const stopMonitorRef = useRef<(() => void) | null>(null);
@@ -90,9 +92,12 @@ export const VoiceConversationPage: React.FC = () => {
   }, [activeReport?.id, createNewReport]);
 
   useEffect(() => {
+    const unsub = subscribeVoicesChanged((caps) => setSpeechCaps(caps));
     return () => {
+      unsub();
       stopListeningRef.current?.();
       stopMonitorRef.current?.();
+      stopSpeaking();
     };
   }, []);
 
@@ -101,14 +106,27 @@ export const VoiceConversationPage: React.FC = () => {
   }, [convState.turns.length]);
 
   const speakAssistantReply = (text: string) => {
-    if (!a11y.voiceOutput || !speechCaps.synthesisSupported) return;
+    if (!a11y.voiceOutput) return;
     setVoiceMode('speaking');
     speakText(
       text,
       lang,
       a11y.speechRate,
       () => setVoiceMode('speaking'),
-      () => setVoiceMode((curr) => (curr === 'speaking' ? 'idle' : curr))
+      () => setVoiceMode((curr) => (curr === 'speaking' ? 'idle' : curr)),
+      (notice) => {
+        if (notice === 'USING_NEURAL_TTS') {
+          setTtsModeLabel('Neural Tamil Audio (ta-IN-PallaviNeural)');
+        } else if (notice === 'TAMIL_VOICE_MISSING') {
+          setErrorMsg(
+            t(
+              lang,
+              'இந்த உலாவியில் உள்ளூர் தமிழ் குரல் (Tamil TTS) இல்லை, மேலும் ஆன்லைன் தமிழ் குரல் சேவையை அணுக முடியவில்லை. தமிழ் குரலுக்கு Microsoft Edge உலாவியைப் பயன்படுத்தவும்.',
+              'No local Tamil TTS voice in this browser and neural audio is unreachable offline. Use Microsoft Edge for built-in Tamil speech.'
+            )
+          );
+        }
+      }
     );
   };
 
@@ -266,6 +284,16 @@ export const VoiceConversationPage: React.FC = () => {
         setMicLevel(0);
         setVoiceMode((curr) => (curr === 'listening' ? 'idle' : curr));
       },
+      onLanguageFallback: (nextLang) => {
+        setRecLang(nextLang);
+        setErrorMsg(
+          t(
+            lang,
+            'உலாவி ta-IN குரல் உணர்தலை ஆதரிக்கவில்லை; en-IN (Tanglish/English) முறைக்கு மாற்றப்பட்டது.',
+            'Browser does not support ta-IN voice recognition here; switched mic to en-IN (Tanglish/English).'
+          )
+        );
+      },
     });
   };
 
@@ -323,6 +351,14 @@ export const VoiceConversationPage: React.FC = () => {
                   {speechCaps.recognitionSupported
                     ? t(lang, `${recLang} குரல் அங்கீகாரம் தயார் (பேசவும் அல்லது தட்டச்சு செய்யவும்)`, `Speech recognition ready (${recLang})`)
                     : t(lang, 'குரல் அங்கீகாரம் இல்லை — தட்டச்சு & தமிழ் பொத்தான்கள் தயார்', 'Manual text & quick-tap mode active')}
+                  {lang === 'ta' && (
+                    <span className="ml-2 font-medium text-[#216B45]">
+                      •{' '}
+                      {speechCaps.hasTamilVoice
+                        ? `Tamil TTS: ${speechCaps.tamilVoiceName}`
+                        : ttsModeLabel || 'Tamil TTS: Neural fallback (/api/voice/tts)'}
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">

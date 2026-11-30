@@ -46,6 +46,9 @@ def demo_login():
             )
             db.session.add(user)
             db.session.commit()
+        elif "language" in data and user.language != language:
+            user.language = language
+            db.session.commit()
         token = issue_token(user)
         return jsonify(
             {

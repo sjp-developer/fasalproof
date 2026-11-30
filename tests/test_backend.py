@@ -73,6 +73,22 @@ def test_tamil_voice_nlu_endpoint(client):
     assert ext["damage_type"] == "heavy_rain"
     assert "incident_date" in ext
 
+    # Tamil-script transliteration returned by Chrome ta-IN speech recognition
+    res2 = client.post(
+        "/api/voice/parse",
+        json={"text": "நேத்து நைட் ஹெவி ரெயின் என் பேடி ரெண்டு ஏக்கர் போச்சு"},
+    )
+    assert res2.status_code == 200
+    ext2 = res2.get_json()["extracted"]
+    assert ext2["crop"] == "paddy"
+    assert ext2["acres"] == 2.0
+    assert ext2["damage_type"] == "heavy_rain"
+    assert "Night" in ext2["incident_time"]
+
+    # TTS validation error on empty text
+    tts_bad = client.post("/api/voice/tts", json={"text": ""})
+    assert tts_bad.status_code == 400
+
 
 def test_full_report_lifecycle_and_ownership(client):
     # Login User A via simulated OTP

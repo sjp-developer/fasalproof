@@ -4,6 +4,7 @@ export interface SpeechCapabilities {
   recognitionSupported: boolean;
   synthesisSupported: boolean;
   hasTamilVoice: boolean;
+  tamilVoiceName: string | null;
   isSecureContext: boolean;
   mediaDevicesSupported: boolean;
 }
@@ -31,7 +32,11 @@ interface SpeechRecognitionEventLike {
   }>;
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+
 let speechUtteranceGen = 0;
+let activeAudio: HTMLAudioElement | null = null;
+let activeAudioUrl: string | null = null;
 
 function getRecognitionConstructor(): (new () => BrowserSpeechRecognition) | null {
   if (typeof window === 'undefined') return null;
@@ -40,6 +45,29 @@ function getRecognitionConstructor(): (new () => BrowserSpeechRecognition) | nul
     webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
   };
   return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
+
+function findBestVoice(voices: SpeechSynthesisVoice[], lang: Language): SpeechSynthesisVoice | undefined {
+  if (lang === 'ta') {
+    const tamilVoices = voices.filter(
+      (v) =>
+        v.lang.toLowerCase().startsWith('ta') ||
+        v.name.toLowerCase().includes('tamil') ||
+        v.name.toLowerCase().includes('valluvar') ||
+        v.name.toLowerCase().includes('pallavi') ||
+        v.name.includes('தமிழ்')
+    );
+    return (
+      tamilVoices.find((v) => v.name.toLowerCase().includes('natural') || v.name.toLowerCase().includes('google')) ||
+      tamilVoices[0]
+    );
+  }
+
+  return (
+    voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-in')) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en'))
+  );
 }
 
 export function detectSpeechCapabilities(): SpeechCapabilities {
@@ -52,22 +80,95 @@ export function detectSpeechCapabilities(): SpeechCapabilities {
     typeof navigator !== 'undefined' &&
     Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
-  let hasTamilVoice = false;
+  let tamilVoice: SpeechSynthesisVoice | undefined;
   if (synthesisSupported) {
     try {
       const voices = window.speechSynthesis.getVoices();
-      hasTamilVoice = voices.some((v) => v.lang.toLowerCase().startsWith('ta'));
+      tamilVoice = findBestVoice(voices, 'ta');
     } catch {
-      hasTamilVoice = false;
+      tamilVoice = undefined;
     }
   }
+
   return {
     recognitionSupported,
     synthesisSupported,
-    hasTamilVoice,
+    hasTamilVoice: Boolean(tamilVoice),
+    tamilVoiceName: tamilVoice?.name || null,
     isSecureContext,
     mediaDevicesSupported,
   };
+}
+
+export function subscribeVoicesChanged(callback: (caps: SpeechCapabilities) => void): () => void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return () => {};
+  }
+  const handler = () => callback(detectSpeechCapabilities());
+  window.speechSynthesis.addEventListener?.('voiceschanged', handler);
+  return () => {
+    window.speechSynthesis.removeEventListener?.('voiceschanged', handler);
+  };
+}
+
+function cleanupActiveAudio(): void {
+  if (activeAudio) {
+    try {
+      activeAudio.pause();
+      activeAudio.src = '';
+    } catch {
+      // ignore
+    }
+    activeAudio = null;
+  }
+  if (activeAudioUrl) {
+    URL.revokeObjectURL(activeAudioUrl);
+    activeAudioUrl = null;
+  }
+}
+
+async function playBackendNeuralTts(
+  text: string,
+  lang: Language,
+  rate: number,
+  currentGen: number,
+  onStart?: () => void,
+  onEnd?: () => void
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/voice/tts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, lang, rate }),
+    });
+    if (!res.ok || currentGen !== speechUtteranceGen) {
+      return false;
+    }
+    const blob = await res.blob();
+    if (!blob.size || currentGen !== speechUtteranceGen) {
+      return false;
+    }
+    cleanupActiveAudio();
+    const url = URL.createObjectURL(blob);
+    activeAudioUrl = url;
+    const audio = new Audio(url);
+    activeAudio = audio;
+    audio.onplay = () => {
+      if (currentGen === speechUtteranceGen) onStart?.();
+    };
+    audio.onended = () => {
+      cleanupActiveAudio();
+      if (currentGen === speechUtteranceGen) onEnd?.();
+    };
+    audio.onerror = () => {
+      cleanupActiveAudio();
+      if (currentGen === speechUtteranceGen) onEnd?.();
+    };
+    await audio.play();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function speakText(
@@ -75,25 +176,52 @@ export function speakText(
   lang: Language,
   rate = 0.95,
   onStart?: () => void,
-  onEnd?: () => void
+  onEnd?: () => void,
+  onNotice?: (code: 'TAMIL_VOICE_MISSING' | 'USING_NEURAL_TTS') => void
 ): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    onEnd?.();
+  const currentGen = ++speechUtteranceGen;
+  cleanupActiveAudio();
+
+  const hasBrowserSynth = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  if (hasBrowserSynth) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+
+  const voices = hasBrowserSynth ? window.speechSynthesis.getVoices() : [];
+  const matchedVoice = findBestVoice(voices, lang);
+
+  // If Tamil is requested and the browser has NO native Tamil TTS voice (e.g. Desktop Windows Chrome),
+  // use the free neural Tamil TTS endpoint (/api/voice/tts) instead of letting an English voice skip Tamil text.
+  if (lang === 'ta' && !matchedVoice) {
+    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((played) => {
+      if (currentGen !== speechUtteranceGen) return;
+      if (played) {
+        onNotice?.('USING_NEURAL_TTS');
+        return;
+      }
+      onNotice?.('TAMIL_VOICE_MISSING');
+      onEnd?.();
+    });
     return;
   }
-  const currentGen = ++speechUtteranceGen;
+
+  if (!hasBrowserSynth) {
+    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((played) => {
+      if (!played && currentGen === speechUtteranceGen) onEnd?.();
+    });
+    return;
+  }
+
   try {
-    window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const targetLang = lang === 'ta' ? 'ta-IN' : 'en-IN';
-    const matching = voices.find((v) =>
-      v.lang.toLowerCase().startsWith(lang === 'ta' ? 'ta' : 'en-in')
-    );
-    if (matching) {
-      utter.voice = matching;
+    if (matchedVoice) {
+      utter.voice = matchedVoice;
     }
-    utter.lang = targetLang;
+    utter.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
     utter.rate = rate;
     utter.onstart = () => {
       if (currentGen === speechUtteranceGen) onStart?.();
@@ -112,6 +240,7 @@ export function speakText(
 
 export function stopSpeaking(): void {
   speechUtteranceGen += 1;
+  cleanupActiveAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -194,6 +323,7 @@ export function startListening(options: {
   onFinal: (text: string) => void;
   onError: (reason: string) => void;
   onEnd: () => void;
+  onLanguageFallback?: (nextLang: RecognitionLanguage) => void;
 }): () => void {
   const Ctor = getRecognitionConstructor();
   if (!Ctor) {
@@ -256,6 +386,7 @@ export function startListening(options: {
           // ignore
         }
         currentLang = 'en-IN';
+        options.onLanguageFallback?.('en-IN');
         launch('en-IN', false);
         return;
       }
@@ -267,7 +398,6 @@ export function startListening(options: {
     };
 
     recognition.onend = () => {
-      // If browser ended after capturing interim/final speech, flush it instead of dropping it
       commitIfAny();
       options.onEnd();
     };
