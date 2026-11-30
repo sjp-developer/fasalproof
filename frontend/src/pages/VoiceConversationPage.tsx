@@ -22,6 +22,7 @@ import {
   startMicLevelMonitor,
   stopSpeaking,
   subscribeVoicesChanged,
+  unlockAudioPlayback,
 } from '../services/speech';
 import {
   advanceConversation,
@@ -108,6 +109,14 @@ export const VoiceConversationPage: React.FC = () => {
       (notice) => {
         if (notice === 'USING_NEURAL_TTS') {
           setTtsModeLabel('Neural Tamil Audio (ta-IN-PallaviNeural)');
+        } else if (notice === 'AUDIO_BLOCKED') {
+          setErrorMsg(
+            t(
+              lang,
+              'உலாவி ஒலி இயக்கத்தைத் தடுத்தது — செய்தியில் உள்ள "கேள்" (🔊) பொத்தானைத் தட்டவும்.',
+              'Browser blocked autoplay — tap the speaker icon on the message to hear it.'
+            )
+          );
         } else if (notice === 'BACKEND_NEEDS_RESTART') {
           setErrorMsg(
             t(
@@ -221,6 +230,7 @@ export const VoiceConversationPage: React.FC = () => {
   };
 
   const handleToggleMic = async () => {
+    unlockAudioPlayback();
     if (voiceMode === 'listening') {
       stopAllAudio();
       setVoiceMode('idle');
@@ -298,6 +308,7 @@ export const VoiceConversationPage: React.FC = () => {
 
   const handleSendManual = (e: React.FormEvent) => {
     e.preventDefault();
+    unlockAudioPlayback();
     if (!manualText.trim()) return;
     const text = manualText;
     setManualText('');
@@ -372,7 +383,10 @@ export const VoiceConversationPage: React.FC = () => {
                 </select>
                 <button
                   type="button"
-                  onClick={() => speakAssistantReply(convState.lastPrompt)}
+                  onClick={() => {
+                    unlockAudioPlayback();
+                    speakAssistantReply(convState.lastPrompt);
+                  }}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4DC] px-2.5 py-1.5 text-xs font-semibold text-[#174D35] hover:bg-[#E8F0E7]"
                   title={t(lang, 'திரும்பக் கேள்', 'Repeat last prompt')}
                 >
@@ -381,7 +395,10 @@ export const VoiceConversationPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleUserUtterance('back')}
+                  onClick={() => {
+                    unlockAudioPlayback();
+                    handleUserUtterance('back');
+                  }}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4DC] px-2.5 py-1.5 text-xs font-semibold text-[#174D35] hover:bg-[#E8F0E7]"
                 >
                   <Undo2 className="h-3.5 w-3.5" />
@@ -424,7 +441,22 @@ export const VoiceConversationPage: React.FC = () => {
                         : 'border border-[#DCE4DC] bg-white text-[#202820]'
                     }`}
                   >
-                    <p className="font-tamil">{turn.text}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-tamil">{turn.text}</p>
+                      {turn.speaker === 'assistant' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlockAudioPlayback();
+                            speakAssistantReply(turn.text);
+                          }}
+                          title={t(lang, 'ஒலி கேட்க', 'Listen')}
+                          className="mt-0.5 shrink-0 rounded-lg p-1 text-[#216B45] hover:bg-[#E8F0E7]"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                     {turn.extractedKeys && turn.extractedKeys.length > 0 && (
                       <p className="mt-1 text-[11px] text-emerald-200">
                         Extracted: {turn.extractedKeys.join(', ')}
@@ -507,7 +539,10 @@ export const VoiceConversationPage: React.FC = () => {
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => handleUserUtterance(phrase)}
+                        onClick={() => {
+                          unlockAudioPlayback();
+                          handleUserUtterance(phrase);
+                        }}
                         className="rounded-full border border-[#DCE4DC] bg-[#F7F8F3] px-3 py-1 text-xs font-medium text-[#174D35] hover:bg-[#E8F0E7]"
                       >
                         {phrase}

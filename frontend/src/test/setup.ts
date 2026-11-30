@@ -13,3 +13,8 @@ Object.defineProperty(window, 'speechSynthesis', {
     getVoices: () => [],
   },
 });
+
+if (typeof HTMLMediaElement !== 'undefined') {
+  HTMLMediaElement.prototype.play = () => Promise.resolve();
+  HTMLMediaElement.prototype.pause = () => {};
+}

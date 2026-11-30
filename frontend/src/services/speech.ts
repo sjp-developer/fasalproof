@@ -35,8 +35,43 @@ interface SpeechRecognitionEventLike {
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 let speechUtteranceGen = 0;
-let activeAudio: HTMLAudioElement | null = null;
-let activeAudioUrl: string | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
+const ttsBlobCache = new Map<string, string>();
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function getSharedAudio(): HTMLAudioElement | null {
+  if (typeof Audio === 'undefined') return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
+
+/** Call synchronously inside a click/tap handler so Chrome permits async TTS audio afterwards. */
+export function unlockAudioPlayback(): void {
+  const audio = getSharedAudio();
+  if (!audio) return;
+  try {
+    if (!audio.src || audio.paused) {
+      audio.src = SILENT_WAV_DATA_URI;
+      audio.volume = 0.01;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.volume = 1;
+        }).catch(() => {
+          audio.volume = 1;
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
 
 function getRecognitionConstructor(): (new () => BrowserSpeechRecognition) | null {
   if (typeof window === 'undefined') return null;
@@ -112,18 +147,16 @@ export function subscribeVoicesChanged(callback: (caps: SpeechCapabilities) => v
 }
 
 function cleanupActiveAudio(): void {
-  if (activeAudio) {
+  const audio = sharedAudio;
+  if (audio) {
     try {
-      activeAudio.pause();
-      activeAudio.src = '';
+      audio.onplay = null;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
     } catch {
       // ignore
     }
-    activeAudio = null;
-  }
-  if (activeAudioUrl) {
-    URL.revokeObjectURL(activeAudioUrl);
-    activeAudioUrl = null;
   }
 }
 
@@ -134,26 +167,35 @@ async function playBackendNeuralTts(
   currentGen: number,
   onStart?: () => void,
   onEnd?: () => void
-): Promise<'ok' | 'not_found' | 'unavailable'> {
+): Promise<'ok' | 'not_found' | 'blocked' | 'unavailable'> {
   try {
-    const res = await fetch(`${API_BASE}/voice/tts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, lang, rate }),
-    });
-    if (res.status === 404) return 'not_found';
-    if (!res.ok || currentGen !== speechUtteranceGen) {
-      return 'unavailable';
+    const cacheKey = `${lang}|${rate.toFixed(2)}|${text}`;
+    let url = ttsBlobCache.get(cacheKey);
+    if (!url) {
+      const res = await fetch(`${API_BASE}/voice/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, lang, rate }),
+      });
+      if (res.status === 404) return 'not_found';
+      if (!res.ok || currentGen !== speechUtteranceGen) {
+        return 'unavailable';
+      }
+      const blob = await res.blob();
+      if (!blob.size || currentGen !== speechUtteranceGen) {
+        return 'unavailable';
+      }
+      url = URL.createObjectURL(blob);
+      ttsBlobCache.set(cacheKey, url);
     }
-    const blob = await res.blob();
-    if (!blob.size || currentGen !== speechUtteranceGen) {
-      return 'unavailable';
-    }
+
+    if (currentGen !== speechUtteranceGen) return 'unavailable';
     cleanupActiveAudio();
-    const url = URL.createObjectURL(blob);
-    activeAudioUrl = url;
-    const audio = new Audio(url);
-    activeAudio = audio;
+    const audio = getSharedAudio();
+    if (!audio) return 'unavailable';
+
+    audio.volume = 1;
+    audio.src = url;
     audio.onplay = () => {
       if (currentGen === speechUtteranceGen) onStart?.();
     };
@@ -165,8 +207,16 @@ async function playBackendNeuralTts(
       cleanupActiveAudio();
       if (currentGen === speechUtteranceGen) onEnd?.();
     };
-    await audio.play();
-    return 'ok';
+    try {
+      await audio.play();
+      return 'ok';
+    } catch (playErr) {
+      cleanupActiveAudio();
+      if (playErr instanceof Error && playErr.name === 'NotAllowedError') {
+        return 'blocked';
+      }
+      return 'unavailable';
+    }
   } catch {
     return 'unavailable';
   }
@@ -178,7 +228,9 @@ export function speakText(
   rate = 0.95,
   onStart?: () => void,
   onEnd?: () => void,
-  onNotice?: (code: 'TAMIL_VOICE_MISSING' | 'USING_NEURAL_TTS' | 'BACKEND_NEEDS_RESTART') => void
+  onNotice?: (
+    code: 'TAMIL_VOICE_MISSING' | 'USING_NEURAL_TTS' | 'BACKEND_NEEDS_RESTART' | 'AUDIO_BLOCKED'
+  ) => void
 ): void {
   const currentGen = ++speechUtteranceGen;
   cleanupActiveAudio();
@@ -204,7 +256,13 @@ export function speakText(
         onNotice?.('USING_NEURAL_TTS');
         return;
       }
-      onNotice?.(status === 'not_found' ? 'BACKEND_NEEDS_RESTART' : 'TAMIL_VOICE_MISSING');
+      if (status === 'blocked') {
+        onNotice?.('AUDIO_BLOCKED');
+      } else if (status === 'not_found') {
+        onNotice?.('BACKEND_NEEDS_RESTART');
+      } else {
+        onNotice?.('TAMIL_VOICE_MISSING');
+      }
       onEnd?.();
     });
     return;
