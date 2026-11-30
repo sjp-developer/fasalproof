@@ -52,26 +52,29 @@ const TAMIL_NUMBERS: Record<string, number> = {
 };
 
 const CROP_MATCHERS: Record<string, string[]> = {
-  paddy: ['paddy', 'rice', 'nel', 'nellu', 'நெல்', 'நெல்லு', 'சம்பா', 'குறுவை', 'பேடி', 'ரைஸ்'],
-  sugarcane: ['sugarcane', 'cane', 'karumbu', 'கரும்பு'],
-  banana: ['banana', 'plantain', 'vazhai', 'vaazhai', 'வாழை'],
-  cotton: ['cotton', 'paruthi', 'பருத்தி'],
-  groundnut: ['groundnut', 'peanut', 'kadalai', 'நிலக்கடலை', 'வேர்க்கடலை'],
-  maize: ['maize', 'corn', 'cholam', 'மக்காச்சோளம்', 'சோளம்'],
-  blackgram: ['blackgram', 'ulundhu', 'ulundu', 'உளுந்து'],
-  coconut: ['coconut', 'thennai', 'தென்னை'],
-  chilli: ['chilli', 'chili', 'milagai', 'மிளகாய்'],
-  turmeric: ['turmeric', 'manjal', 'மஞ்சள்'],
+  paddy: ['paddy', 'rice', 'nel', 'nellu', 'நெல்', 'நெல்லு', 'சம்பா', 'குறுவை', 'தாளடி', 'பேடி', 'பாடி', 'ரைஸ்'],
+  sugarcane: ['sugarcane', 'sugar cane', 'cane', 'karumbu', 'கரும்பு', 'சுகர் கேன்', 'சுகர்கேன்', 'சுகர்'],
+  banana: ['banana', 'plantain', 'vazhai', 'vaazhai', 'வாழை', 'பனானா'],
+  cotton: ['cotton', 'paruthi', 'பருத்தி', 'காட்டன்'],
+  groundnut: ['groundnut', 'peanut', 'kadalai', 'நிலக்கடலை', 'வேர்க்கடலை', 'கடலை', 'கிரவுண்ட்நட்', 'கிரவுண்ட் நட்', 'பீநட்'],
+  maize: ['maize', 'corn', 'cholam', 'மக்காச்சோளம்', 'சோளம்', 'கார்ன்', 'மெய்ஸ்'],
+  blackgram: ['blackgram', 'black gram', 'ulundhu', 'ulundu', 'உளுந்து', 'உளுத்தம்', 'பிளாக் கிராம்'],
+  coconut: ['coconut', 'thennai', 'தென்னை', 'தேங்காய்', 'கோகனட்'],
+  chilli: ['chilli', 'chili', 'milagai', 'மிளகாய்', 'சில்லி'],
+  turmeric: ['turmeric', 'manjal', 'மஞ்சள்', 'டர்மரிக்'],
+  onion: ['onion', 'vengayam', 'வெங்காயம்', 'ஆனியன்'],
+  tomato: ['tomato', 'thakkali', 'தக்காளி', 'டொமேட்டோ'],
+  millets: ['millet', 'millets', 'ragi', 'kambu', 'கேழ்வரகு', 'கம்பு', 'சிறுதானியம்'],
 };
 
 const DAMAGE_MATCHERS: Record<string, string[]> = {
   heavy_rain: ['heavy rain', 'rain', 'rainfall', 'mazhai', 'malai', 'மழை', 'கனமழை', 'ரெயின்', 'ஹெவி ரெயின்'],
-  flood: ['flood', 'waterlogging', 'submerged', 'vellam', 'வெள்ளம்', 'நீர்', 'ஃபிளட்'],
-  cyclone: ['cyclone', 'storm', 'puyal', 'புயல்'],
-  hailstorm: ['hail', 'hailstorm', 'aalankatti', 'ஆலங்கட்டி'],
-  drought: ['drought', 'dry', 'varatchi', 'வறட்சி'],
-  wind: ['wind', 'gale', 'kaatru', 'காற்று'],
-  pest: ['pest', 'disease', 'poochi', 'பூச்சி'],
+  flood: ['flood', 'waterlogging', 'submerged', 'vellam', 'வெள்ளம்', 'நீர்', 'தண்ணீர்', 'தண்ணி', 'ஃபிளட்', 'பிளட்'],
+  cyclone: ['cyclone', 'storm', 'puyal', 'புயல்', 'சைக்ளோன்', 'ஸ்டார்ம்'],
+  hailstorm: ['hail', 'hailstorm', 'aalankatti', 'ஆலங்கட்டி', 'ஹெயில்'],
+  drought: ['drought', 'dry', 'varatchi', 'வறட்சி', 'டிரவுட்'],
+  wind: ['wind', 'gale', 'kaatru', 'காற்று', 'விண்ட்'],
+  pest: ['pest', 'disease', 'poochi', 'பூச்சி', 'நோய்', 'பெஸ்ட்'],
 };
 
 const VILLAGE_TO_DISTRICT: Record<string, { village: string; district: string }> = {
@@ -486,9 +489,15 @@ export function parseUtteranceLocally(
   }
 
   // Direct contextual fallback ONLY when answering a direct single-field prompt
-  // and the text is genuinely a short place/name value (never confusion/denial/greeting noise).
+  // and the text is genuinely a short place/crop/name value (never confusion/denial/greeting noise).
   const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
   if (!isNonValuePhrase(lower) && wordCount <= 3) {
+    if (expectedField === 'crop' && !extracted.crop && cleaned.length >= 2) {
+      extracted.crop = cleaned;
+    }
+    if (expectedField === 'damage_type' && !extracted.damage_type && cleaned.length >= 2) {
+      extracted.damage_type = cleaned;
+    }
     if (expectedField === 'village' && !extracted.village && cleaned.length >= 2) {
       extracted.village = cleaned.replace(/^(village|ஊர்)\s*[:#-]?\s*/i, '').trim();
     }
@@ -640,25 +649,32 @@ export function advanceConversation(
     updatedFields: Partial<CropLossReport>,
     replyText: string,
     extractedKeys?: string[]
-  ) => ({
-    nextState: {
-      ...currentState,
-      ...patchState,
-      turns: [
-        ...currentState.turns,
-        extractedKeys && extractedKeys.length > 0 ? { ...farmerTurn, extractedKeys } : farmerTurn,
-        {
-          id: `turn-a-${Date.now()}`,
-          speaker: 'assistant' as const,
-          text: replyText,
-          timestamp: new Date().toISOString(),
-        },
-      ],
-      lastPrompt: replyText,
-    },
-    updatedFields,
-    replyText,
-  });
+  ): {
+    nextState: ConversationState;
+    updatedFields: Partial<CropLossReport>;
+    replyText: string;
+  } => {
+    const assistantTurn: ConversationTurn = {
+      id: `turn-a-${Date.now()}`,
+      speaker: 'assistant',
+      text: replyText,
+      timestamp: new Date().toISOString(),
+    };
+    return {
+      nextState: {
+        ...currentState,
+        ...patchState,
+        turns: [
+          ...currentState.turns,
+          extractedKeys && extractedKeys.length > 0 ? { ...farmerTurn, extractedKeys } : farmerTurn,
+          assistantTurn,
+        ],
+        lastPrompt: replyText,
+      },
+      updatedFields,
+      replyText,
+    };
+  };
 
   const intent = detectVoiceIntent(userText);
 
@@ -731,9 +747,9 @@ export function advanceConversation(
           { phase: 'completed', currentField: null, pendingConfirmationFields: [] },
           {},
           ackSkip +
-            (lang === 'ta'
-              ? 'அடிப்படை விவரங்கள் முடிந்தன! அடுத்து வயல் புகைப்படங்களை எடுக்கலாம்.'
-              : 'Key details are done! Next, let us take field photographs.')
+          (lang === 'ta'
+            ? 'அடிப்படை விவரங்கள் முடிந்தன! அடுத்து வயல் புகைப்படங்களை எடுக்கலாம்.'
+            : 'Key details are done! Next, let us take field photographs.')
         );
       }
       return replyWith(
@@ -814,7 +830,7 @@ export function advanceConversation(
       { phase: 'asking', currentField: targetField, pendingConfirmationFields: [] },
       {},
       (lang === 'ta' ? 'சரி, சரியான தகவலைச் சொல்லுங்கள். ' : 'Okay, please tell me the correct detail. ') +
-        getQuestionPrompt(targetField, lang)
+      getQuestionPrompt(targetField, lang)
     );
   }
 
@@ -857,9 +873,9 @@ export function advanceConversation(
       { phase: 'completed', currentField: null, pendingConfirmationFields: [] },
       mergedParsed,
       ack +
-        (lang === 'ta'
-          ? 'அனைத்து அடிப்படை விவரங்களும் சேகரிக்கப்பட்டன! அடுத்து புகைப்பட ஆதாரங்களை எடுக்கலாம்.'
-          : 'All key details are captured! Next, let us collect field photographs.'),
+      (lang === 'ta'
+        ? 'அனைத்து அடிப்படை விவரங்களும் சேகரிக்கப்பட்டன! அடுத்து புகைப்பட ஆதாரங்களை எடுக்கலாம்.'
+        : 'All key details are captured! Next, let us collect field photographs.'),
       extractedKeys
     );
   }

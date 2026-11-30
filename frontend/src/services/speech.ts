@@ -134,19 +134,20 @@ async function playBackendNeuralTts(
   currentGen: number,
   onStart?: () => void,
   onEnd?: () => void
-): Promise<boolean> {
+): Promise<'ok' | 'not_found' | 'unavailable'> {
   try {
     const res = await fetch(`${API_BASE}/voice/tts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, lang, rate }),
     });
+    if (res.status === 404) return 'not_found';
     if (!res.ok || currentGen !== speechUtteranceGen) {
-      return false;
+      return 'unavailable';
     }
     const blob = await res.blob();
     if (!blob.size || currentGen !== speechUtteranceGen) {
-      return false;
+      return 'unavailable';
     }
     cleanupActiveAudio();
     const url = URL.createObjectURL(blob);
@@ -165,9 +166,9 @@ async function playBackendNeuralTts(
       if (currentGen === speechUtteranceGen) onEnd?.();
     };
     await audio.play();
-    return true;
+    return 'ok';
   } catch {
-    return false;
+    return 'unavailable';
   }
 }
 
@@ -177,7 +178,7 @@ export function speakText(
   rate = 0.95,
   onStart?: () => void,
   onEnd?: () => void,
-  onNotice?: (code: 'TAMIL_VOICE_MISSING' | 'USING_NEURAL_TTS') => void
+  onNotice?: (code: 'TAMIL_VOICE_MISSING' | 'USING_NEURAL_TTS' | 'BACKEND_NEEDS_RESTART') => void
 ): void {
   const currentGen = ++speechUtteranceGen;
   cleanupActiveAudio();
@@ -197,21 +198,21 @@ export function speakText(
   // If Tamil is requested and the browser has NO native Tamil TTS voice (e.g. Desktop Windows Chrome),
   // use the free neural Tamil TTS endpoint (/api/voice/tts) instead of letting an English voice skip Tamil text.
   if (lang === 'ta' && !matchedVoice) {
-    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((played) => {
+    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((status) => {
       if (currentGen !== speechUtteranceGen) return;
-      if (played) {
+      if (status === 'ok') {
         onNotice?.('USING_NEURAL_TTS');
         return;
       }
-      onNotice?.('TAMIL_VOICE_MISSING');
+      onNotice?.(status === 'not_found' ? 'BACKEND_NEEDS_RESTART' : 'TAMIL_VOICE_MISSING');
       onEnd?.();
     });
     return;
   }
 
   if (!hasBrowserSynth) {
-    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((played) => {
-      if (!played && currentGen === speechUtteranceGen) onEnd?.();
+    playBackendNeuralTts(text, lang, rate, currentGen, onStart, onEnd).then((status) => {
+      if (status !== 'ok' && currentGen === speechUtteranceGen) onEnd?.();
     });
     return;
   }

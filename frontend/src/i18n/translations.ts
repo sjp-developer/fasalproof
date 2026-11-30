@@ -11,6 +11,9 @@ export const CROP_LABELS: Record<string, { ta: string; en: string }> = {
   coconut: { ta: 'தென்னை', en: 'Coconut' },
   chilli: { ta: 'மிளகாய்', en: 'Chilli' },
   turmeric: { ta: 'மஞ்சள்', en: 'Turmeric' },
+  onion: { ta: 'வெங்காயம்', en: 'Onion' },
+  tomato: { ta: 'தக்காளி', en: 'Tomato' },
+  millets: { ta: 'சிறுதானியம்', en: 'Millets' },
 };
 
 export const DAMAGE_LABELS: Record<string, { ta: string; en: string }> = {

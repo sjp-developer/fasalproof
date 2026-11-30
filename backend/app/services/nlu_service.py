@@ -24,26 +24,29 @@ class NullAIEnhancer:
 
 
 CROP_KEYWORDS: Dict[str, tuple[str, ...]] = {
-    "paddy": ("paddy", "rice", "nel", "nellu", "நெல்", "நெல்லு", "சம்பா", "குறுவை", "பேடி", "ரைஸ்"),
-    "sugarcane": ("sugarcane", "cane", "karumbu", "கரும்பு"),
-    "banana": ("banana", "plantain", "vazhai", "vaazhai", "வாழை"),
-    "cotton": ("cotton", "paruthi", "பருத்தி"),
-    "groundnut": ("groundnut", "peanut", "kadalai", "nilakkadalai", "நிலக்கடலை", "வேர்க்கடலை"),
-    "maize": ("maize", "corn", "cholam", "makkacholam", "மக்காச்சோளம்", "சோளம்"),
-    "blackgram": ("blackgram", "ulundhu", "ulundu", "உளுந்து"),
-    "coconut": ("coconut", "thennai", "தென்னை"),
-    "chilli": ("chilli", "chili", "milagai", "மிளகாய்"),
-    "turmeric": ("turmeric", "manjal", "மஞ்சள்"),
+    "paddy": ("paddy", "rice", "nel", "nellu", "நெல்", "நெல்லு", "சம்பா", "குறுவை", "தாளடி", "பேடி", "பாடி", "ரைஸ்"),
+    "sugarcane": ("sugarcane", "sugar cane", "cane", "karumbu", "கரும்பு", "சுகர் கேன்", "சுகர்கேன்", "சுகர்"),
+    "banana": ("banana", "plantain", "vazhai", "vaazhai", "வாழை", "பனானா"),
+    "cotton": ("cotton", "paruthi", "பருத்தி", "காட்டன்"),
+    "groundnut": ("groundnut", "peanut", "kadalai", "nilakkadalai", "நிலக்கடலை", "வேர்க்கடலை", "கடலை", "கிரவுண்ட்நட்", "கிரவுண்ட் நட்", "பீநட்"),
+    "maize": ("maize", "corn", "cholam", "makkacholam", "மக்காச்சோளம்", "சோளம்", "கார்ன்", "மெய்ஸ்"),
+    "blackgram": ("blackgram", "black gram", "ulundhu", "ulundu", "உளுந்து", "உளுத்தம்", "பிளாக் கிராம்"),
+    "coconut": ("coconut", "thennai", "தென்னை", "தேங்காய்", "கோகனட்"),
+    "chilli": ("chilli", "chili", "milagai", "மிளகாய்", "சில்லி"),
+    "turmeric": ("turmeric", "manjal", "மஞ்சள்", "டர்மரிக்"),
+    "onion": ("onion", "vengayam", "வெங்காயம்", "ஆனியன்"),
+    "tomato": ("tomato", "thakkali", "தக்காளி", "டொமேட்டோ"),
+    "millets": ("millet", "millets", "ragi", "kambu", "கேழ்வரகு", "கம்பு", "சிறுதானியம்"),
 }
 
 DAMAGE_KEYWORDS: Dict[str, tuple[str, ...]] = {
     "heavy_rain": ("heavy rain", "rain", "rainfall", "mazhai", "malai", "மழை", "கனமழை", "தொடர் மழை", "ரெயின்", "ஹெவி ரெயின்"),
-    "flood": ("flood", "waterlogging", "submerged", "vellam", "தண்ணீர்", "வெள்ளம்", "நீர் மூழ்கியது", "ஃபிளட்"),
-    "cyclone": ("cyclone", "storm", "puyal", "புயல்"),
-    "hailstorm": ("hail", "hailstorm", "aalankatti", "ஆலங்கட்டி"),
-    "drought": ("drought", "dry", "varatchi", "வறட்சி"),
-    "wind": ("wind", "gale", "kaatru", "காற்று", "சூறாவளி"),
-    "pest": ("pest", "disease", "insect", "poochi", "பூச்சி", "நோய்"),
+    "flood": ("flood", "waterlogging", "submerged", "vellam", "தண்ணீர்", "தண்ணி", "வெள்ளம்", "நீர் மூழ்கியது", "ஃபிளட்", "பிளட்"),
+    "cyclone": ("cyclone", "storm", "puyal", "புயல்", "சைக்ளோன்", "ஸ்டார்ம்"),
+    "hailstorm": ("hail", "hailstorm", "aalankatti", "ஆலங்கட்டி", "ஹெயில்"),
+    "drought": ("drought", "dry", "varatchi", "வறட்சி", "டிரவுட்"),
+    "wind": ("wind", "gale", "kaatru", "காற்று", "சூறாவளி", "விண்ட்"),
+    "pest": ("pest", "disease", "insect", "poochi", "பூச்சி", "நோய்", "பெஸ்ட்"),
 }
 
 TAMIL_NUMBER_WORDS: Dict[str, float] = {

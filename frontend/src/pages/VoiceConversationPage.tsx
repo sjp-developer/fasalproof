@@ -108,6 +108,14 @@ export const VoiceConversationPage: React.FC = () => {
       (notice) => {
         if (notice === 'USING_NEURAL_TTS') {
           setTtsModeLabel('Neural Tamil Audio (ta-IN-PallaviNeural)');
+        } else if (notice === 'BACKEND_NEEDS_RESTART') {
+          setErrorMsg(
+            t(
+              lang,
+              'தமிழ் குரல் சேவை (/api/voice/tts) இயக்க Flask சேவையகத்தை (python wsgi.py) மீண்டும் தொடங்கவும்.',
+              'Restart the Flask backend (python wsgi.py) to activate the /api/voice/tts Tamil neural voice endpoint.'
+            )
+          );
         } else if (notice === 'TAMIL_VOICE_MISSING') {
           setErrorMsg(
             t(

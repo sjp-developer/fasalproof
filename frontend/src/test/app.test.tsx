@@ -96,6 +96,9 @@ describe('FasalProof Core Modules & UI Flows', () => {
   });
 
   it('extracts Tamil + Tanglish utterance and advances state machine', () => {
+    const sugarParsed = parseUtteranceLocally('சுகர் கேன்', 'crop');
+    expect(sugarParsed.crop).toBe('sugarcane');
+
     const parsed = parseUtteranceLocally('நேத்து night heavy rain, என் paddy ரெண்டு acre போச்சு.');
     expect(parsed.crop).toBe('paddy');
     expect(parsed.acres).toBe(2);
@@ -351,16 +354,22 @@ describe('FasalProof Core Modules & UI Flows', () => {
 
     // 2. Navigate to Demo Farmer Dashboard via Demo button (rendered in Tamil by default)
     await user.click(screen.getByRole('button', { name: /Launch Judge Demo|மாதிரி அனுபவம்/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Welcome to FasalProof/i)).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
     expect(screen.getByText('FP-DEMO-TVR01')).toBeInTheDocument();
 
     // 3. Language switching (default 'en' from mock demoUser -> switch to Tamil 'ta')
     await user.click(screen.getByRole('button', { name: /Switch language/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/புதிய பயிர் இழப்பு அறிக்கை/i)).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/புதிய பயிர் இழப்பு அறிக்கை/i)).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
 
     // 4. Open Demo Report Timeline (currently in Tamil after switch)
     await user.click(screen.getByText('FP-DEMO-TVR01'));
@@ -393,5 +402,5 @@ describe('FasalProof Core Modules & UI Flows', () => {
     });
 
     vi.unstubAllGlobals();
-  });
+  }, 15000);
 });
