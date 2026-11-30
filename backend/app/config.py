@@ -48,12 +48,12 @@ class Config:
     SEED_ASSETS_FOLDER = str(BASE_DIR / "seed_assets")
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH_MB", "10")) * 1024 * 1024
     CORS_ORIGINS = [
-        origin.strip()
+        origin.strip().rstrip("/")
         for origin in os.environ.get(
             "CORS_ORIGINS",
             "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:3000",
         ).split(",")
-        if origin.strip()
+        if origin.strip().rstrip("/")
     ]
     AI_PROVIDER = os.environ.get("AI_PROVIDER", "none")
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
